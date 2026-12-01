@@ -76,6 +76,10 @@ void main() {
     inside.selection = const TextSelection.collapsed(offset: 5);
     insertLatex(inside, r'\alpha');
     expect(inside.text, r'$a + \alpha$');
+    final after = TextEditingController(text: r'$\alpha$');
+    after.selection = const TextSelection.collapsed(offset: 8);
+    insertLatex(after, r'\beta');
+    expect(after.text, r'$\alpha\beta$');
   });
 
   test('редактор задачи доступен как экран', () {

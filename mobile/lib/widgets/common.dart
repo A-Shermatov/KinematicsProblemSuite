@@ -239,6 +239,7 @@ class StatTile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
@@ -248,7 +249,7 @@ class StatTile extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-            Text(label, style: TextStyle(fontSize: 12, color: p.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
+            Text(label, style: TextStyle(fontSize: 12, color: p.muted)),
           ],
         ),
       ),
@@ -337,3 +338,39 @@ void showMessage(BuildContext context, String text) {
 
 Future<T?> push<T>(BuildContext context, Widget screen) =>
     Navigator.of(context).push<T>(MaterialPageRoute<T>(builder: (_) => screen));
+
+/// Сетка из [columns] колонок, где высота строки подстраивается под содержимое
+/// (крупный шрифт в настройках телефона не ломает плитки).
+class AdaptiveGrid extends StatelessWidget {
+  const AdaptiveGrid({super.key, required this.children, this.columns = 2, this.spacing = 12});
+
+  final List<Widget> children;
+  final int columns;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    for (var i = 0; i < children.length; i += columns) {
+      final cells = children.sublist(i, (i + columns).clamp(0, children.length));
+      rows.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var j = 0; j < columns; j++) ...[
+                if (j > 0) SizedBox(width: spacing),
+                Expanded(child: j < cells.length ? cells[j] : const SizedBox.shrink()),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      children: [
+        for (var i = 0; i < rows.length; i++) ...[if (i > 0) SizedBox(height: spacing), rows[i]],
+      ],
+    );
+  }
+}

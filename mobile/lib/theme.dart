@@ -195,6 +195,7 @@ InputDecoration fieldDecoration(BuildContext context, String label, {IconData? i
     suffixText: suffix,
     errorText: error,
     errorMaxLines: 3,
+    alignLabelWithHint: true,
     prefixIcon: icon == null ? null : Icon(icon),
     filled: true,
     fillColor: p.surface,

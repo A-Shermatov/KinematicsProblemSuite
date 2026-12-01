@@ -49,14 +49,10 @@ class UserScreen extends StatelessWidget {
                   Center(child: TitleBadge(icon: title.s('icon'), name: title.s('name'))),
                 ],
                 const SizedBox(height: 16),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 1.45,
-                  children: [
+                AdaptiveGrid(
+      columns: 2,
+      spacing: 12,
+      children: [
                     StatTile(icon: Icons.task_alt_rounded, value: '${achievements.i('solved_tasks')}', label: s['stat_solved'], color: p.success),
                     StatTile(icon: Icons.bolt_rounded, value: '${achievements.i('points')}', label: s['points_label'], color: p.warning),
                     StatTile(

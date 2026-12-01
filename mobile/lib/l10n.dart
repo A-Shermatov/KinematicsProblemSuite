@@ -382,7 +382,7 @@ const Map<String, Map<String, String>> _strings = {
   'theme': {'ru': 'Тема оформления', 'en': 'Theme', 'tg': 'Мавзӯи намуд'},
   'theme_dark': {'ru': 'Тёмная', 'en': 'Dark', 'tg': 'Торик'},
   'theme_light': {'ru': 'Светлая', 'en': 'Light', 'tg': 'Равшан'},
-  'theme_system': {'ru': 'Как в системе', 'en': 'System', 'tg': 'Мисли система'},
+  'theme_system': {'ru': 'Авто', 'en': 'Auto', 'tg': 'Худкор'},
   'title': {'ru': 'Название', 'en': 'Title', 'tg': 'Ном'},
   'tolerance': {'ru': 'Погрешность', 'en': 'Tolerance', 'tg': 'Хатогӣ'},
   'topic': {'ru': 'Тема', 'en': 'Topic', 'tg': 'Мавзӯъ'},

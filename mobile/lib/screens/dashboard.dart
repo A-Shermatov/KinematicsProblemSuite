@@ -140,13 +140,9 @@ class _StatsGrid extends StatelessWidget {
             StatTile(icon: Icons.send_rounded, value: '${stats.i('attempts')}', label: s['stat_attempts_on_mine'], color: p.warning),
             StatTile(icon: Icons.rate_review_rounded, value: '${stats.i('pending')}', label: s['stat_to_check'], color: p.danger),
           ];
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      childAspectRatio: 1.45,
+    return AdaptiveGrid(
+      columns: 2,
+      spacing: 12,
       children: tiles,
     );
   }
@@ -170,20 +166,17 @@ class _QuickGrid extends StatelessWidget {
       if (!isStudent) (Icons.leaderboard_rounded, s['tab_rating'], p.success, () => push(context, const RatingScreen())),
       (Icons.source_rounded, s['sources'], p.primary, () => push(context, const SourcesScreen())),
     ];
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 1.05,
+    return AdaptiveGrid(
+      columns: 3,
+      spacing: 10,
       children: [
         for (final (icon, label, color, onTap) in items)
           AppCard(
             onTap: onTap,
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
                   padding: const EdgeInsets.all(10),
