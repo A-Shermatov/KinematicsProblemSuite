@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../app_state.dart';
 import '../l10n.dart';
+import 'json.dart';
 import 'models.dart';
 
 /// Ошибка запроса с текстом, который можно показать пользователю.
@@ -50,7 +51,7 @@ class ApiClient {
   // ---------- Вход ----------
 
   Future<Json> login(String username, String password) async =>
-      await _request('POST', '/api/auth/login', body: {'username': username, 'password': password}, auth: false)
+      await send('POST', '/api/auth/login', body: {'username': username, 'password': password}, auth: false)
           as Json;
 
   Future<void> register({
@@ -59,7 +60,7 @@ class ApiClient {
     required String firstName,
     required String lastName,
   }) async {
-    await _request(
+    await send(
       'POST',
       '/api/auth/register',
       body: {'username': username, 'password': password, 'first_name': firstName, 'last_name': lastName},
@@ -68,38 +69,56 @@ class ApiClient {
   }
 
   Future<void> logout(String refreshToken) async {
-    await _request('POST', '/api/auth/logout', body: {'refresh_token': refreshToken}, auth: false);
+    await send('POST', '/api/auth/logout', body: {'refresh_token': refreshToken}, auth: false);
   }
 
-  Future<User> me() async => User.fromJson(await _request('GET', '/api/users/me') as Json);
+  Future<User> me() async => User.fromJson(await send('GET', '/api/users/me') as Json);
 
   // ---------- Задачи ----------
 
-  Future<List<Subject>> subjects() async => _list(await _request('GET', '/api/subjects'), Subject.fromJson);
+  Future<List<Subject>> subjects() async => _list(await send('GET', '/api/subjects'), Subject.fromJson);
 
   Future<List<Topic>> topics(int subjectId) async =>
-      _list(await _request('GET', '/api/themes', query: {'subject_id': subjectId}), Topic.fromJson);
+      _list(await send('GET', '/api/themes', query: {'subject_id': subjectId}), Topic.fromJson);
 
-  Future<List<Task>> tasks({required int topicId}) async =>
-      _list(await _request('GET', '/api/tasks', query: {'theme_id': topicId, 'limit': 1000}), Task.fromJson);
+  Future<List<Task>> tasks({
+    int? topicId,
+    int? subjectId,
+    int? sourceId,
+    int? authorId,
+    String? search,
+    String? progress,
+  }) async =>
+      _list(
+        await send('GET', '/api/tasks', query: {
+          'theme_id': topicId,
+          'subject_id': subjectId,
+          'source_id': sourceId,
+          'author_id': authorId,
+          'search': search,
+          'progress': progress,
+          'limit': 1000,
+        }),
+        Task.fromJson,
+      );
 
-  Future<Task> task(int id) async => Task.fromJson(await _request('GET', '/api/tasks/$id') as Json);
+  Future<Task> task(int id) async => Task.fromJson(await send('GET', '/api/tasks/$id') as Json);
 
-  Future<TaskHelp> taskHelp(int id) async => TaskHelp.fromJson(await _request('GET', '/api/tasks/$id/help') as Json);
+  Future<TaskHelp> taskHelp(int id) async => TaskHelp.fromJson(await send('GET', '/api/tasks/$id/help') as Json);
 
   /// Открыть следующую подсказку (снижает очки за задачу).
   Future<TaskHelp> openHint(int taskId) async =>
-      TaskHelp.fromJson(await _request('POST', '/api/tasks/$taskId/hints') as Json);
+      TaskHelp.fromJson(await send('POST', '/api/tasks/$taskId/hints') as Json);
 
   // ---------- Решения ----------
 
   Future<List<Attempt>> attempts({int? taskId, int limit = 100}) async => _list(
-        await _request('GET', '/api/attempts', query: {'scope': 'mine', if (taskId != null) 'task_id': taskId, 'limit': limit}),
+        await send('GET', '/api/attempts', query: {'scope': 'mine', if (taskId != null) 'task_id': taskId, 'limit': limit}),
         Attempt.fromJson,
       );
 
   Future<Attempt> submit(int taskId, String answer, String? imagePath) async {
-    final data = await _request(
+    final data = await send(
       'POST',
       '/api/attempts',
       form: () async => FormData.fromMap({
@@ -113,13 +132,48 @@ class ApiClient {
 
   /// Открыть подсказку к неверному ответу (снижает очки, как обычная подсказка).
   Future<Attempt> openMistakeHint(int attemptId) async =>
-      Attempt.fromJson(await _request('POST', '/api/attempts/$attemptId/hint') as Json);
+      Attempt.fromJson(await send('POST', '/api/attempts/$attemptId/hint') as Json);
+
+  // ---------- Общие запросы (JSON-обёртка J) ----------
+
+  Future<J> getJ(String path, [Map<String, dynamic>? query]) async => J(await send('GET', path, query: query) as Json);
+
+  Future<List<J>> getList(String path, [Map<String, dynamic>? query]) async =>
+      jList(await send('GET', path, query: _clean(query)));
+
+  Future<J?> postJ(String path, [Object? body, Map<String, dynamic>? query]) async =>
+      _maybeJ(await send('POST', path, body: body, query: query));
+
+  Future<J?> putJ(String path, [Object? body]) async => _maybeJ(await send('PUT', path, body: body));
+
+  Future<J?> patchJ(String path, [Object? body]) async => _maybeJ(await send('PATCH', path, body: body));
+
+  Future<void> delete(String path) async => send('DELETE', path);
+
+  /// multipart/form-data: строки как есть, [files] — поле → путь к файлу.
+  Future<J?> upload(String method, String path, {Map<String, String> fields = const {}, Map<String, String> files = const {}}) async =>
+      _maybeJ(
+        await send(
+          method,
+          path,
+          form: () async => FormData.fromMap({
+            ...fields,
+            for (final entry in files.entries)
+              entry.key: await MultipartFile.fromFile(entry.value, filename: entry.value.split('/').last),
+          }),
+        ),
+      );
+
+  J? _maybeJ(dynamic data) => data is Map ? J(data.cast<String, dynamic>()) : null;
+
+  Map<String, dynamic>? _clean(Map<String, dynamic>? query) =>
+      query == null ? null : {for (final e in query.entries) if (e.value != null && e.value != '') e.key: e.value};
 
   // ---------- Внутреннее ----------
 
   List<T> _list<T>(dynamic data, T Function(Json) fromJson) => [for (final item in data as List) fromJson(item as Json)];
 
-  Future<dynamic> _request(
+  Future<dynamic> send(
     String method,
     String path, {
     Map<String, dynamic>? query,
@@ -135,7 +189,7 @@ class ApiClient {
       final res = await _dio.request<dynamic>(
         '$base$path',
         data: form != null ? await form() : body,
-        queryParameters: query,
+        queryParameters: _clean(query),
         options: Options(
           method: method,
           headers: {
@@ -149,7 +203,7 @@ class ApiClient {
       final status = e.response?.statusCode;
       if (status == 401 && auth && retry && _state.refreshToken != null) {
         if (await _refresh()) {
-          return _request(method, path, query: query, body: body, form: form, auth: auth, retry: false);
+          return send(method, path, query: query, body: body, form: form, auth: auth, retry: false);
         }
         await _state.forceLogout();
       }
@@ -164,7 +218,7 @@ class ApiClient {
     final refresh = _state.refreshToken;
     if (refresh == null) return false;
     try {
-      final data = await _request('POST', '/api/auth/refresh', body: {'refresh_token': refresh}, auth: false);
+      final data = await send('POST', '/api/auth/refresh', body: {'refresh_token': refresh}, auth: false);
       await _state.saveTokens(data as Json);
       return true;
     } on ApiException {

@@ -123,6 +123,8 @@ class PasswordField extends StatelessWidget {
     required this.onToggle,
     this.onSubmitted,
     this.errorText,
+    this.label,
+    this.onChanged,
   });
 
   final TextEditingController controller;
@@ -130,11 +132,14 @@ class PasswordField extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback? onSubmitted;
   final String? errorText;
+  final String? label;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
+      onChanged: onChanged,
       obscureText: obscure,
       autocorrect: false,
       enableSuggestions: false,
@@ -142,7 +147,7 @@ class PasswordField extends StatelessWidget {
       textInputAction: onSubmitted != null ? TextInputAction.done : TextInputAction.next,
       onSubmitted: onSubmitted != null ? (_) => onSubmitted!() : null,
       decoration: InputDecoration(
-        labelText: S.of(context)['password'],
+        labelText: label ?? S.of(context)['password'],
         errorText: errorText,
         errorMaxLines: 3,
         prefixIcon: const Icon(Icons.lock_outline),

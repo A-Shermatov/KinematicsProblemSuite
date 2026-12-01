@@ -1,14 +1,14 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../api/client.dart';
 import '../api/models.dart';
 import '../app_state.dart';
 import '../l10n.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/photo_picker.dart';
 import '../widgets/rich_content.dart';
+import 'manage_tasks.dart';
 
 /// Условие задачи, ответ (и/или фото решения), результат, подсказки и разбор.
 class TaskScreen extends StatefulWidget {
@@ -134,40 +134,30 @@ class _TaskScreenState extends State<TaskScreen> {
     }
   }
 
-  Future<void> _pickPhoto() async {
-    final s = S.of(context);
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: Text(s['camera']),
-              onTap: () => Navigator.pop(context, ImageSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: Text(s['gallery']),
-              onTap: () => Navigator.pop(context, ImageSource.gallery),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (source == null) return;
-    final file = await ImagePicker().pickImage(source: source, maxWidth: 2000, maxHeight: 2000, imageQuality: 85);
-    if (file != null && mounted) setState(() => _photoPath = file.path);
-  }
-
   @override
   Widget build(BuildContext context) {
     final task = _task;
     final help = _help;
     return Scaffold(
-      appBar: AppBar(title: Text(task?.title ?? widget.title ?? '')),
+      appBar: AppBar(
+        title: Text(task?.title ?? widget.title ?? ''),
+        actions: [
+          if (task != null && (AppScope.of(context).user?.isAdmin == true || AppScope.of(context).user?.id == task.authorId))
+            IconButton(
+              tooltip: S.of(context)['edit'],
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () async {
+                final changed = await push<bool>(context, TaskEditorScreen(taskId: task.id));
+                if (!context.mounted) return;
+                if (changed == false) {
+                  Navigator.pop(context);
+                } else if (changed == true) {
+                  await _load();
+                }
+              },
+            ),
+        ],
+      ),
       body: _error != null
           ? ErrorView(message: '$_error', onRetry: _retry)
           : task == null || help == null
@@ -198,7 +188,7 @@ class _TaskScreenState extends State<TaskScreen> {
         children: [
           Text(task.themeTitle, style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor)),
           DifficultyBadge(task.difficulty),
-          if (task.solved) Icon(Icons.check_circle, size: 18, color: Colors.green.shade600),
+          if (task.solved) Icon(Icons.check_circle_rounded, size: 18, color: context.palette.success),
         ],
       ),
       if (source.isNotEmpty) ...[
@@ -282,45 +272,17 @@ class _TaskScreenState extends State<TaskScreen> {
             : TextInputType.text,
         textInputAction: TextInputAction.send,
         onSubmitted: (_) => _submit(),
-        decoration: InputDecoration(
-          labelText: s['answer'],
-          suffixText: task.unit,
-          border: const OutlineInputBorder(),
-        ),
+        decoration: fieldDecoration(context, s['answer'], suffix: task.unit, icon: Icons.edit_note_rounded),
       ),
-      if (photo != null) ...[
-        const SizedBox(height: 8),
-        Stack(
-          alignment: Alignment.topRight,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.file(File(photo), height: 160, width: double.infinity, fit: BoxFit.cover),
-            ),
-            IconButton.filledTonal(
-              tooltip: s['remove'],
-              icon: const Icon(Icons.close),
-              onPressed: () => setState(() => _photoPath = null),
-            ),
-          ],
-        ),
-      ],
-      const SizedBox(height: 8),
-      Row(
-        children: [
-          OutlinedButton.icon(
-            onPressed: _sending ? null : _pickPhoto,
-            icon: const Icon(Icons.add_a_photo_outlined),
-            label: Text(s['photo']),
-          ),
-          const Spacer(),
-          FilledButton(
-            onPressed: _sending ? null : _submit,
-            child: _sending
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : Text(s['send']),
-          ),
-        ],
+      const SizedBox(height: 10),
+      PhotoPicker(path: photo, onChanged: (path) => setState(() => _photoPath = path), required: task.checkMode == 'manual'),
+      const SizedBox(height: 12),
+      FilledButton.icon(
+        onPressed: _sending ? null : _submit,
+        icon: _sending
+            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.send_rounded),
+        label: Text(s['send']),
       ),
     ];
   }
