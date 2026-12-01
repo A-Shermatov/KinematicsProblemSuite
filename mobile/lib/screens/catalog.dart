@@ -1,45 +1,137 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../api/json.dart';
 import '../api/models.dart';
 import '../app_state.dart';
 import '../l10n.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
 import 'task.dart';
 
-/// Предметы → темы → задачи.
-class SubjectsScreen extends StatelessWidget {
+/// Вкладка «Задачи»: поиск, предметы → темы → задачи, источники.
+class SubjectsScreen extends StatefulWidget {
   const SubjectsScreen({super.key});
+
+  @override
+  State<SubjectsScreen> createState() => _SubjectsScreenState();
+}
+
+class _SubjectsScreenState extends State<SubjectsScreen> {
+  final _search = TextEditingController();
+  Timer? _debounce;
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _onSearch(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) setState(() => _query = value.trim());
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     final api = AppScope.read(context).api;
     return Scaffold(
-      appBar: AppBar(title: Text(s['subjects'])),
-      body: AsyncView<List<Subject>>(
-        load: api.subjects,
-        builder: (context, subjects, reload) => RefreshIndicator(
-          onRefresh: reload,
-          child: subjects.isEmpty
-              ? const EmptyList()
-              : ListView.separated(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  itemCount: subjects.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, i) {
-                    final subject = subjects[i];
-                    return ListTile(
-                      leading: const Icon(Icons.menu_book_outlined),
-                      title: Text(subject.title),
-                      subtitle: Text(s.f('themes_count', [subject.themesCount])),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => TopicsScreen(subject: subject)),
-                      ),
-                    );
-                  },
-                ),
+      appBar: AppBar(
+        title: Text(s['tab_tasks']),
+        actions: [
+          IconButton(
+            tooltip: s['sources'],
+            icon: const Icon(Icons.source_outlined),
+            onPressed: () => push(context, const SourcesScreen()),
+          ),
+          const ThemeToggleButton(),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(64),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: TextField(
+              controller: _search,
+              onChanged: _onSearch,
+              textInputAction: TextInputAction.search,
+              decoration: fieldDecoration(context, s['search_tasks'], icon: Icons.search),
+            ),
+          ),
         ),
+      ),
+      body: _query.isNotEmpty
+          ? TaskList(key: ValueKey(_query), load: () => api.tasks(search: _query))
+          : AsyncView<List<Subject>>(
+              load: api.subjects,
+              builder: (context, subjects, reload) => RefreshIndicator(
+                onRefresh: reload,
+                child: subjects.isEmpty
+                    ? const EmptyList()
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        itemCount: subjects.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (context, i) {
+                          final subject = subjects[i];
+                          return NavCard(
+                            icon: Icons.science_outlined,
+                            title: subject.title,
+                            subtitle: s.f('themes_count', [subject.themesCount]),
+                            onTap: () => push(context, TopicsScreen(subject: subject)),
+                          );
+                        },
+                      ),
+              ),
+            ),
+    );
+  }
+}
+
+/// Карточка перехода: значок, заголовок, подпись, стрелка.
+class NavCard extends StatelessWidget {
+  const NavCard({super.key, required this.icon, required this.title, required this.subtitle, required this.onTap, this.trailing});
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: p.primarySoft, borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, color: p.primary),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: TextStyle(color: p.muted, fontSize: 13)),
+                ],
+              ],
+            ),
+          ),
+          trailing ?? Icon(Icons.chevron_right_rounded, color: p.muted),
+        ],
       ),
     );
   }
@@ -63,18 +155,17 @@ class TopicsScreen extends StatelessWidget {
           child: topics.isEmpty
               ? const EmptyList()
               : ListView.separated(
+                  padding: const EdgeInsets.all(16),
                   physics: const AlwaysScrollableScrollPhysics(),
                   itemCount: topics.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (context, i) {
                     final topic = topics[i];
-                    return ListTile(
-                      title: Text(topic.title),
-                      subtitle: Text(s.f('tasks_count', [topic.tasksCount])),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => TasksScreen(topic: topic)),
-                      ),
+                    return NavCard(
+                      icon: Icons.topic_outlined,
+                      title: topic.title,
+                      subtitle: s.f('tasks_count', [topic.tasksCount]),
+                      onTap: () => push(context, TasksScreen(title: topic.title, load: () => api.tasks(topicId: topic.id))),
                     );
                   },
                 ),
@@ -84,38 +175,39 @@ class TopicsScreen extends StatelessWidget {
   }
 }
 
-enum _Progress { all, unsolved, solved }
+enum Progress { all, unsolved, solved }
 
+/// Список задач с фильтром «Все / Не решённые / Решённые».
 class TasksScreen extends StatefulWidget {
-  const TasksScreen({super.key, required this.topic});
+  const TasksScreen({super.key, required this.title, required this.load});
 
-  final Topic topic;
+  final String title;
+  final Future<List<Task>> Function() load;
 
   @override
   State<TasksScreen> createState() => _TasksScreenState();
 }
 
 class _TasksScreenState extends State<TasksScreen> {
-  _Progress _progress = _Progress.all;
+  Progress _progress = Progress.all;
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final api = AppScope.read(context).api;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.topic.title)),
+      appBar: AppBar(title: Text(widget.title)),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: SizedBox(
               width: double.infinity,
-              child: SegmentedButton<_Progress>(
+              child: SegmentedButton<Progress>(
                 showSelectedIcon: false,
                 segments: [
-                  ButtonSegment(value: _Progress.all, label: Text(s['all'])),
-                  ButtonSegment(value: _Progress.unsolved, label: Text(s['unsolved'])),
-                  ButtonSegment(value: _Progress.solved, label: Text(s['solved'])),
+                  ButtonSegment(value: Progress.all, label: Text(s['all'])),
+                  ButtonSegment(value: Progress.unsolved, label: Text(s['unsolved'])),
+                  ButtonSegment(value: Progress.solved, label: Text(s['solved'])),
                 ],
                 selected: {_progress},
                 onSelectionChanged: (value) => setState(() => _progress = value.first),
@@ -123,25 +215,12 @@ class _TasksScreenState extends State<TasksScreen> {
             ),
           ),
           Expanded(
-            child: AsyncView<List<Task>>(
-              load: () => api.tasks(topicId: widget.topic.id),
-              builder: (context, tasks, reload) {
-                final visible = tasks.where((task) => switch (_progress) {
-                      _Progress.all => true,
-                      _Progress.unsolved => !task.solved,
-                      _Progress.solved => task.solved,
-                    }).toList();
-                return RefreshIndicator(
-                  onRefresh: reload,
-                  child: visible.isEmpty
-                      ? const EmptyList()
-                      : ListView.separated(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          itemCount: visible.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
-                          itemBuilder: (context, i) => _TaskTile(task: visible[i], onReturn: reload),
-                        ),
-                );
+            child: TaskList(
+              load: widget.load,
+              filter: (task) => switch (_progress) {
+                Progress.all => true,
+                Progress.unsolved => !task.solved,
+                Progress.solved => task.solved,
               },
             ),
           ),
@@ -151,32 +230,221 @@ class _TasksScreenState extends State<TasksScreen> {
   }
 }
 
-class _TaskTile extends StatelessWidget {
-  const _TaskTile({required this.task, required this.onReturn});
+/// Загружаемый список задач (с обновлением после возврата со страницы задачи).
+class TaskList extends StatelessWidget {
+  const TaskList({super.key, required this.load, this.filter});
 
-  final Task task;
-  final Future<void> Function() onReturn;
+  final Future<List<Task>> Function() load;
+  final bool Function(Task task)? filter;
 
   @override
   Widget build(BuildContext context) {
-    final source = [task.sourceTitle, if (task.sourceNumber != null) '№${task.sourceNumber}']
-        .whereType<String>()
-        .join(' · ');
-    return ListTile(
-      leading: Icon(
-        task.solved ? Icons.check_circle : Icons.radio_button_unchecked,
-        color: task.solved ? Colors.green.shade600 : Theme.of(context).hintColor,
-      ),
-      title: Text(task.title),
-      subtitle: source.isEmpty ? null : Text(source, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: DifficultyBadge(task.difficulty),
-      onTap: () async {
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => TaskScreen(taskId: task.id, title: task.title)),
+    return AsyncView<List<Task>>(
+      load: load,
+      builder: (context, tasks, reload) {
+        final visible = filter == null ? tasks : tasks.where(filter!).toList();
+        return RefreshIndicator(
+          onRefresh: reload,
+          child: visible.isEmpty
+              ? const EmptyList()
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  itemCount: visible.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, i) => TaskTile(task: visible[i], onReturn: reload),
+                ),
         );
-        // Задача могла стать решённой.
-        await onReturn();
       },
     );
   }
 }
+
+class TaskTile extends StatelessWidget {
+  const TaskTile({super.key, required this.task, this.onReturn, this.onTap, this.trailing});
+
+  final Task task;
+  final Future<void> Function()? onReturn;
+
+  /// Своё действие вместо открытия задачи (например, выбор задачи в редакторе).
+  final VoidCallback? onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final source = [task.sourceTitle, if (task.sourceNumber != null) '№${task.sourceNumber}'].whereType<String>().join(' · ');
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      onTap: onTap ??
+          () async {
+            await push<void>(context, TaskScreen(taskId: task.id, title: task.title));
+            await onReturn?.call();
+          },
+      child: Row(
+        children: [
+          Icon(
+            task.solved ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+            color: task.solved ? p.success : p.border,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(task.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(
+                  source.isEmpty ? task.themeTitle : source,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: p.muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          trailing ?? DifficultyBadge(task.difficulty),
+        ],
+      ),
+    );
+  }
+}
+
+/// Тренировка: новые, начатые и решённые задачи по всем темам.
+class PracticeScreen extends StatefulWidget {
+  const PracticeScreen({super.key});
+
+  @override
+  State<PracticeScreen> createState() => _PracticeScreenState();
+}
+
+class _PracticeScreenState extends State<PracticeScreen> {
+  String _progress = 'new';
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final api = AppScope.read(context).api;
+    return Scaffold(
+      appBar: AppBar(title: Text(s['practice'])),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(value: 'new', label: Text(s['progress_new'])),
+                  ButtonSegment(value: 'unsolved', label: Text(s['progress_started'])),
+                  ButtonSegment(value: 'solved', label: Text(s['solved'])),
+                ],
+                selected: {_progress},
+                onSelectionChanged: (value) => setState(() => _progress = value.first),
+              ),
+            ),
+          ),
+          Expanded(child: TaskList(key: ValueKey(_progress), load: () => api.tasks(progress: _progress))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Источники: книги, олимпиады, экзамены.
+class SourcesScreen extends StatefulWidget {
+  const SourcesScreen({super.key});
+
+  @override
+  State<SourcesScreen> createState() => _SourcesScreenState();
+}
+
+class _SourcesScreenState extends State<SourcesScreen> {
+  String? _type;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final api = AppScope.read(context).api;
+    final p = context.palette;
+    const types = ['book', 'olympiad', 'exam', 'own'];
+    return Scaffold(
+      appBar: AppBar(title: Text(s['sources'])),
+      body: Column(
+        children: [
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                for (final type in [null, ...types])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(type == null ? s['all'] : s['source_$type']),
+                      selected: _type == type,
+                      onSelected: (_) => setState(() => _type = type),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: AsyncView<List<J>>(
+              key: ValueKey(_type),
+              load: () => api.getList('/api/sources', {'type': _type, 'limit': 500}),
+              builder: (context, sources, reload) => RefreshIndicator(
+                onRefresh: reload,
+                child: sources.isEmpty
+                    ? const EmptyList()
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        itemCount: sources.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (context, i) {
+                          final source = sources[i];
+                          final meta = [source.sN('author'), source.sN('year')].whereType<String>().join(', ');
+                          return AppCard(
+                            padding: const EdgeInsets.all(14),
+                            onTap: () => push(
+                              context,
+                              TasksScreen(title: source.s('title'), load: () => api.tasks(sourceId: source.i('id'))),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(sourceIcon(source.s('type')), color: p.primary),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(source.s('title'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                                      if (meta.isNotEmpty) Text(meta, style: TextStyle(color: p.muted, fontSize: 12)),
+                                    ],
+                                  ),
+                                ),
+                                Pill('${source.i('tasks_count')}'),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+IconData sourceIcon(String type) => switch (type) {
+      'book' => Icons.menu_book_rounded,
+      'olympiad' => Icons.emoji_events_rounded,
+      'exam' => Icons.assignment_rounded,
+      _ => Icons.edit_note_rounded,
+    };

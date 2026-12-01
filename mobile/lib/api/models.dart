@@ -19,6 +19,8 @@ class User {
     this.city,
     this.school,
     this.regionName,
+    this.regionId,
+    this.countryCode = 'TJ',
   });
 
   factory User.fromJson(Json j) => User(
@@ -31,6 +33,8 @@ class User {
         city: _strN(j['city']),
         school: _strN(j['school']),
         regionName: _strN(j['region_name']),
+        regionId: _intN(j['region_id']),
+        countryCode: _strN(j['country_code']) ?? 'TJ',
       );
 
   final int id;
@@ -42,10 +46,13 @@ class User {
   final String? city;
   final String? school;
   final String? regionName;
+  final int? regionId;
+  final String countryCode;
 
   String get fullName => [firstName, lastName].where((p) => p.isNotEmpty).join(' ');
   bool get isStudent => role == 'student';
   bool get isAdmin => role == 'admin';
+  bool get isTeacher => role == 'teacher';
 }
 
 class Subject {

@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -11,6 +11,7 @@ class AppState extends ChangeNotifier {
 
   static const _serverKey = 'server_url';
   static const _langKey = 'lang';
+  static const _themeKey = 'theme_mode';
   static const _accessKey = 'access_token';
   static const _refreshKey = 'refresh_token';
   static const _secure = FlutterSecureStorage();
@@ -21,6 +22,7 @@ class AppState extends ChangeNotifier {
 
   String? baseUrl;
   String lang = 'ru';
+  ThemeMode themeMode = ThemeMode.system;
   String? accessToken;
   String? refreshToken;
   User? user;
@@ -32,7 +34,11 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final state = AppState._(prefs)
       ..baseUrl = prefs.getString(_serverKey)
-      ..lang = prefs.getString(_langKey) ?? 'ru';
+      ..lang = prefs.getString(_langKey) ?? 'ru'
+      ..themeMode = ThemeMode.values.firstWhere(
+        (mode) => mode.name == prefs.getString(_themeKey),
+        orElse: () => ThemeMode.system,
+      );
     return state;
   }
 
@@ -68,6 +74,18 @@ class AppState extends ChangeNotifier {
   Future<void> setLang(String value) async {
     lang = value;
     await _prefs.setString(_langKey, value);
+    notifyListeners();
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    themeMode = mode;
+    await _prefs.setString(_themeKey, mode.name);
+    notifyListeners();
+  }
+
+  /// Пользователь изменил профиль (имя, место, аватар).
+  void updateUser(User value) {
+    user = value;
     notifyListeners();
   }
 
