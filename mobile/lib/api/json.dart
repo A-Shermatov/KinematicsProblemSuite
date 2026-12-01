@@ -1,6 +1,6 @@
 /// Обёртка над JSON-объектом ответа с типизированными геттерами.
 /// Для второстепенных сущностей (олимпиады, рейтинг, учителя, админка) вместо отдельных классов.
-extension type J(Map<String, dynamic> map) {
+extension type J(Map<String, dynamic> map) implements Object {
   int i(String key) => (map[key] as num?)?.toInt() ?? 0;
   int? iN(String key) => (map[key] as num?)?.toInt();
   double d(String key) => (map[key] as num?)?.toDouble() ?? 0;
