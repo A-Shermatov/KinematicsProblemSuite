@@ -371,7 +371,7 @@ const Map<String, Map<String, String>> _strings = {
   'submitted': {'ru': 'Решение отправлено', 'en': 'Solution submitted', 'tg': 'Ҳал фиристода шуд'},
   'tab_grading': {'ru': 'Проверка', 'en': 'Grading', 'tg': 'Санҷиш'},
   'tab_home': {'ru': 'Главная', 'en': 'Home', 'tg': 'Асосӣ'},
-  'tab_olympiads': {'ru': 'Олимпиады', 'en': 'Olympiads', 'tg': 'Олимпиадаҳо'},
+  'tab_olympiads': {'ru': 'Олимпиады', 'en': 'Olympiads', 'tg': 'Олимпиада'},
   'tab_overview': {'ru': 'Обзор', 'en': 'Overview', 'tg': 'Шарҳ'},
   'tab_rating': {'ru': 'Рейтинг', 'en': 'Rating', 'tg': 'Рейтинг'},
   'tasks_label': {'ru': 'Задач', 'en': 'Tasks', 'tg': 'Масъалаҳо'},
