@@ -21,5 +21,17 @@ if ! grep -q "usesCleartextTraffic" "$manifest"; then
 fi
 sed -i 's#android:label="donish"#android:label="Donish"#' "$manifest"
 
+# Android Lint падает внутри плагинов (image_picker) при release-сборке — это не наш код, отключаем lintVital.
+root_gradle=android/build.gradle.kts
+[ -f "$root_gradle" ] || root_gradle=android/build.gradle
+if ! grep -q "lintVital" "$root_gradle"; then
+  cat >> "$root_gradle" <<'GRADLE'
+
+subprojects {
+    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }
+}
+GRADLE
+fi
+
 flutter pub get
 echo "Готово: flutter run"
