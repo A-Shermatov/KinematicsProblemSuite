@@ -1,0 +1,188 @@
+import 'package:dio/dio.dart';
+
+import '../app_state.dart';
+import '../l10n.dart';
+import 'models.dart';
+
+/// Ошибка запроса с текстом, который можно показать пользователю.
+class ApiException implements Exception {
+  const ApiException(this.status, this.message);
+
+  final int? status;
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Клиент API: адрес сервера, токены, язык (X-Lang) и автоматический refresh при 401.
+class ApiClient {
+  ApiClient(this._state);
+
+  final AppState _state;
+  final Dio _dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 30),
+    ),
+  );
+  Future<bool>? _refreshing;
+
+  S get _s => S(_state.lang);
+
+  // ---------- Сервер ----------
+
+  /// Проверяет, что по адресу отвечает бэкенд Donish (GET /api/health).
+  Future<void> checkServer(String baseUrl) async {
+    try {
+      final res = await _dio.get<dynamic>(
+        '$baseUrl/api/health',
+        options: Options(receiveTimeout: const Duration(seconds: 8), sendTimeout: const Duration(seconds: 8)),
+      );
+      final data = res.data;
+      if (data is! Map || data['status'] != 'ok') throw ApiException(res.statusCode, _s['server_not_donish']);
+    } on DioException catch (e) {
+      if (e.response != null && e.response!.statusCode == 404) throw ApiException(404, _s['server_not_donish']);
+      throw ApiException(e.response?.statusCode, _message(e, baseUrl));
+    }
+  }
+
+  // ---------- Вход ----------
+
+  Future<Json> login(String username, String password) async =>
+      await _request('POST', '/api/auth/login', body: {'username': username, 'password': password}, auth: false)
+          as Json;
+
+  Future<void> register({
+    required String username,
+    required String password,
+    required String firstName,
+    required String lastName,
+  }) async {
+    await _request(
+      'POST',
+      '/api/auth/register',
+      body: {'username': username, 'password': password, 'first_name': firstName, 'last_name': lastName},
+      auth: false,
+    );
+  }
+
+  Future<void> logout(String refreshToken) async {
+    await _request('POST', '/api/auth/logout', body: {'refresh_token': refreshToken}, auth: false);
+  }
+
+  Future<User> me() async => User.fromJson(await _request('GET', '/api/users/me') as Json);
+
+  // ---------- Задачи ----------
+
+  Future<List<Subject>> subjects() async => _list(await _request('GET', '/api/subjects'), Subject.fromJson);
+
+  Future<List<Topic>> topics(int subjectId) async =>
+      _list(await _request('GET', '/api/themes', query: {'subject_id': subjectId}), Topic.fromJson);
+
+  Future<List<Task>> tasks({required int topicId}) async =>
+      _list(await _request('GET', '/api/tasks', query: {'theme_id': topicId, 'limit': 1000}), Task.fromJson);
+
+  Future<Task> task(int id) async => Task.fromJson(await _request('GET', '/api/tasks/$id') as Json);
+
+  Future<TaskHelp> taskHelp(int id) async => TaskHelp.fromJson(await _request('GET', '/api/tasks/$id/help') as Json);
+
+  /// Открыть следующую подсказку (снижает очки за задачу).
+  Future<TaskHelp> openHint(int taskId) async =>
+      TaskHelp.fromJson(await _request('POST', '/api/tasks/$taskId/hints') as Json);
+
+  // ---------- Решения ----------
+
+  Future<List<Attempt>> attempts({int? taskId, int limit = 100}) async => _list(
+        await _request('GET', '/api/attempts', query: {'scope': 'mine', if (taskId != null) 'task_id': taskId, 'limit': limit}),
+        Attempt.fromJson,
+      );
+
+  Future<Attempt> submit(int taskId, String answer, String? imagePath) async {
+    final data = await _request(
+      'POST',
+      '/api/attempts',
+      form: () async => FormData.fromMap({
+        'task_id': '$taskId',
+        'answer': answer,
+        if (imagePath != null) 'image': await MultipartFile.fromFile(imagePath, filename: imagePath.split('/').last),
+      }),
+    );
+    return Attempt.fromJson(data as Json);
+  }
+
+  /// Открыть подсказку к неверному ответу (снижает очки, как обычная подсказка).
+  Future<Attempt> openMistakeHint(int attemptId) async =>
+      Attempt.fromJson(await _request('POST', '/api/attempts/$attemptId/hint') as Json);
+
+  // ---------- Внутреннее ----------
+
+  List<T> _list<T>(dynamic data, T Function(Json) fromJson) => [for (final item in data as List) fromJson(item as Json)];
+
+  Future<dynamic> _request(
+    String method,
+    String path, {
+    Map<String, dynamic>? query,
+    Object? body,
+    Future<FormData> Function()? form,
+    bool auth = true,
+    bool retry = true,
+  }) async {
+    final base = _state.baseUrl;
+    if (base == null) throw ApiException(null, _s['no_connection']);
+    final token = _state.accessToken;
+    try {
+      final res = await _dio.request<dynamic>(
+        '$base$path',
+        data: form != null ? await form() : body,
+        queryParameters: query,
+        options: Options(
+          method: method,
+          headers: {
+            'X-Lang': _state.lang,
+            if (auth && token != null) 'Authorization': 'Bearer $token',
+          },
+        ),
+      );
+      return res.data;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (status == 401 && auth && retry && _state.refreshToken != null) {
+        if (await _refresh()) {
+          return _request(method, path, query: query, body: body, form: form, auth: auth, retry: false);
+        }
+        await _state.forceLogout();
+      }
+      throw ApiException(status, _message(e, base));
+    }
+  }
+
+  /// Один refresh на все одновременные запросы, получившие 401.
+  Future<bool> _refresh() => _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
+
+  Future<bool> _doRefresh() async {
+    final refresh = _state.refreshToken;
+    if (refresh == null) return false;
+    try {
+      final data = await _request('POST', '/api/auth/refresh', body: {'refresh_token': refresh}, auth: false);
+      await _state.saveTokens(data as Json);
+      return true;
+    } on ApiException {
+      return false;
+    }
+  }
+
+  String _message(DioException e, String base) {
+    final response = e.response;
+    if (response == null) return _s.f('server_unreachable', [base]);
+    final data = response.data;
+    if (data is Map) {
+      final detail = data['detail'];
+      if (detail is String && detail.isNotEmpty) return detail;
+      if (detail is List && detail.isNotEmpty) {
+        return detail.map((d) => d is Map ? '${d['msg'] ?? ''}' : '$d').where((m) => m.isNotEmpty).join('\n');
+      }
+    }
+    return 'HTTP ${response.statusCode}';
+  }
+}
