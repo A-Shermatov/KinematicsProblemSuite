@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -20,6 +21,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from datetime import datetime, time
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -257,6 +259,15 @@ async def send(token: str, chat_id: int, reply: Reply) -> None:
     await asyncio.to_thread(_call, token, "sendMessage", payload, 15)
 
 
+# Файл-«пульс» для healthcheck в Docker: обновляется, пока бот достучивается до Telegram.
+HEARTBEAT = Path(os.getenv("BOT_HEARTBEAT_FILE", "/tmp/bot-alive"))
+
+
+def beat() -> None:
+    with contextlib.suppress(OSError):
+        HEARTBEAT.touch()
+
+
 async def poll_updates(token: str, pool: asyncpg.Pool) -> None:
     offset = 0
     while True:
@@ -266,6 +277,7 @@ async def poll_updates(token: str, pool: asyncpg.Pool) -> None:
             log.warning("getUpdates: %s", exc)
             await asyncio.sleep(5)
             continue
+        beat()
         for update in updates:
             offset = update["update_id"] + 1
             message = update.get("message") or {}
@@ -315,7 +327,9 @@ async def main() -> None:
     token = os.getenv("TELEGRAM_BOT_TOKEN", "")
     if not token:
         log.info("TELEGRAM_BOT_TOKEN не задан — бот выключен")
-        await asyncio.Event().wait()  # ждать вечно, не выходя (иначе Docker будет перезапускать контейнер)
+        while True:  # ждать вечно, не выходя (иначе Docker будет перезапускать контейнер)
+            beat()
+            await asyncio.sleep(30)
     pool = await asyncpg.create_pool(os.environ["DATABASE_URL"], min_size=1, max_size=3)
     tz = ZoneInfo(os.getenv("TIMEZONE", "Asia/Dushanbe"))
     log.info("Бот запущен")
