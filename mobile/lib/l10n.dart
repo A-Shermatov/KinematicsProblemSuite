@@ -470,4 +470,11 @@ const Map<String, Map<String, String>> _strings = {
   'cell_pending': {'ru': 'Ждёт проверки', 'en': 'Awaiting review', 'tg': 'Интизори санҷиш'},
   'cell_solved': {'ru': 'Решено в срок', 'en': 'Solved on time', 'tg': 'Дар мӯҳлат ҳал шуд'},
   'cell_tried': {'ru': 'Есть неверные попытки', 'en': 'Wrong attempts', 'tg': 'Кӯшишҳои нодуруст ҳаст'},
+  // Офлайн-режим
+  'offline_title': {'ru': 'Нет связи с сервером', 'en': 'No connection to the server', 'tg': 'Бо сервер пайваст нест'},
+  'offline_text': {'ru': 'Показаны сохранённые данные. Ответы отправятся, когда связь появится.', 'en': 'Showing saved data. Answers will be sent once the connection is back.', 'tg': 'Маълумоти захирашуда нишон дода мешавад. Ҷавобҳо ҳангоми пайдо шудани пайваст фиристода мешаванд.'},
+  'offline_pending': {'ru': 'Ждут отправки ответов: {0}. Уйдут, когда связь появится.', 'en': 'Answers waiting to be sent: {0}. They will go once the connection is back.', 'tg': 'Ҷавобҳои дар навбат: {0}. Ҳангоми пайдо шудани пайваст фиристода мешаванд.'},
+  'offline_queued': {'ru': 'Сервер недоступен. Ответ сохранён и отправится, когда связь появится.', 'en': 'The server is unavailable. Your answer is saved and will be sent once the connection is back.', 'tg': 'Сервер дастнорас аст. Ҷавоб захира шуд ва ҳангоми пайдо шудани пайваст фиристода мешавад.'},
+  'offline_photo': {'ru': 'Сервер недоступен. Решение с фото можно отправить только при подключении.', 'en': 'The server is unavailable. A photo solution can only be sent when connected.', 'tg': 'Сервер дастнорас аст. Ҳалли бо акс танҳо ҳангоми пайваст фиристода мешавад.'},
+  'offline_waiting': {'ru': 'Ждёт отправки', 'en': 'Waiting to be sent', 'tg': 'Дар навбати фиристодан'},
 };

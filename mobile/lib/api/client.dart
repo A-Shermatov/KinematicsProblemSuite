@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../app_state.dart';
 import '../l10n.dart';
@@ -16,6 +17,11 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Сервер недоступен: ответ сохранён на телефоне и уйдёт на сервер после подключения.
+class OfflineQueued extends ApiException {
+  const OfflineQueued(String message) : super(null, message);
+}
+
 /// Клиент API: адрес сервера, токены, язык (X-Lang) и автоматический refresh при 401.
 class ApiClient {
   ApiClient(this._state);
@@ -30,6 +36,10 @@ class ApiClient {
   Future<bool>? _refreshing;
 
   S get _s => S(_state.lang);
+
+  /// Для тестов: подменить сетевой слой.
+  @visibleForTesting
+  set httpClientAdapter(HttpClientAdapter adapter) => _dio.httpClientAdapter = adapter;
 
   // ---------- Сервер ----------
 
@@ -117,17 +127,27 @@ class ApiClient {
         Attempt.fromJson,
       );
 
-  Future<Attempt> submit(int taskId, String answer, String? imagePath) async {
-    final data = await send(
-      'POST',
-      '/api/attempts',
-      form: () async => FormData.fromMap({
-        'task_id': '$taskId',
-        'answer': answer,
-        if (imagePath != null) 'image': await MultipartFile.fromFile(imagePath, filename: imagePath.split('/').last),
-      }),
-    );
-    return Attempt.fromJson(data as Json);
+  /// Отправить ответ. Если сервер недоступен, текстовый ответ ставится в очередь ([OfflineQueued]).
+  Future<Attempt> submit(int taskId, String answer, String? imagePath, {bool queueIfOffline = true}) async {
+    try {
+      final data = await send(
+        'POST',
+        '/api/attempts',
+        form: () async => FormData.fromMap({
+          'task_id': '$taskId',
+          'answer': answer,
+          if (imagePath != null) 'image': await MultipartFile.fromFile(imagePath, filename: imagePath.split('/').last),
+        }),
+      );
+      return Attempt.fromJson(data as Json);
+    } on ApiException catch (e) {
+      if (!queueIfOffline || e.status != null || !_state.isOffline) rethrow;
+      // Фото не храним: файл из галереи или камеры может исчезнуть до подключения.
+      if (imagePath != null) throw ApiException(null, _s['offline_photo']);
+      await _state.offline.enqueue(taskId, answer);
+      _state.queueChanged();
+      throw OfflineQueued(_s['offline_queued']);
+    }
   }
 
   /// Открыть подсказку к неверному ответу (снижает очки, как обычная подсказка).
@@ -185,6 +205,7 @@ class ApiClient {
     final base = _state.baseUrl;
     if (base == null) throw ApiException(null, _s['no_connection']);
     final token = _state.accessToken;
+    final cacheKey = method == 'GET' && auth ? _cacheKey(path, query) : null;
     try {
       final res = await _dio.request<dynamic>(
         '$base$path',
@@ -198,8 +219,15 @@ class ApiClient {
           },
         ),
       );
+      _state.reportReachable(true);
+      if (cacheKey != null) await _state.offline.write(cacheKey, res.data);
       return res.data;
     } on DioException catch (e) {
+      if (e.response == null && e.type != DioExceptionType.cancel) {
+        _state.reportReachable(false);
+        // Без связи отдаём то, что сервер прислал в прошлый раз.
+        if (cacheKey != null && _state.offline.has(cacheKey)) return _state.offline.read(cacheKey);
+      }
       final status = e.response?.statusCode;
       if (status == 401 && auth && retry && _state.refreshToken != null) {
         if (await _refresh()) {
@@ -209,6 +237,13 @@ class ApiClient {
       }
       throw ApiException(status, _message(e, base));
     }
+  }
+
+  /// Ключ кэша: язык влияет на содержимое (условия задач), поэтому входит в ключ.
+  String _cacheKey(String path, Map<String, dynamic>? query) {
+    final params = _clean(query)?.entries.toList() ?? [];
+    params.sort((a, b) => a.key.compareTo(b.key));
+    return '${_state.lang}|$path?${params.map((e) => '${e.key}=${e.value}').join('&')}';
   }
 
   /// Один refresh на все одновременные запросы, получившие 401.

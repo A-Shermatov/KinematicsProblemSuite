@@ -5,6 +5,7 @@ import 'screens/login.dart';
 import 'screens/server_setup.dart';
 import 'screens/shell.dart';
 import 'theme.dart';
+import 'widgets/offline_banner.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,6 +32,7 @@ class DonishApp extends StatelessWidget {
           theme: buildTheme(Brightness.light),
           darkTheme: buildTheme(Brightness.dark),
           themeMode: state.themeMode,
+          builder: (context, child) => OfflineFrame(child: child ?? const SizedBox.shrink()),
           home: const _RootGate(),
         ),
       ),

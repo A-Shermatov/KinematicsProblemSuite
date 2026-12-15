@@ -40,6 +40,17 @@ class _TaskScreenState extends State<TaskScreen> {
     _load();
   }
 
+  int? _pendingCount;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Очередь ушла на сервер — подтягиваем свежие результаты.
+    final count = AppScope.of(context).offline.pendingFor(widget.taskId).length;
+    if (_pendingCount != null && count < _pendingCount!) _load();
+    _pendingCount = count;
+  }
+
   @override
   void dispose() {
     _answer.dispose();
@@ -96,6 +107,11 @@ class _TaskScreenState extends State<TaskScreen> {
         _photoPath = null;
         if (attempt.status == 'correct') _answer.clear();
       });
+    } on OfflineQueued catch (queued) {
+      // Сервер недоступен: ответ лёг в очередь и показан ниже как «Ждёт отправки».
+      if (!mounted) return;
+      _answer.clear();
+      showMessage(context, queued.message);
     } catch (error) {
       if (mounted) showError(context, error);
     } finally {
@@ -202,6 +218,14 @@ class _TaskScreenState extends State<TaskScreen> {
       ),
       const SizedBox(height: 16),
       if (canSubmit) ..._answerForm(context, task) else Text(user?.isAdmin == true ? s['admin_cannot'] : s['own_task']),
+      for (final pending in AppScope.of(context).offline.pendingFor(task.id))
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          leading: Icon(Icons.cloud_upload_outlined, color: context.palette.warning),
+          title: Text(pending.answer),
+          subtitle: Text('${S.of(context)['offline_waiting']} · ${formatDateTime(pending.createdAt)}'),
+        ),
       if (last != null) ...[
         const SizedBox(height: 16),
         _AttemptResult(
