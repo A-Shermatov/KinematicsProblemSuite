@@ -131,6 +131,20 @@ class ApiClient:
 
         asyncio.run(run())
 
+    def sql_value(self, query: str, *args: object) -> object:
+        """Одно значение из тестовой базы — например, проверить очередь уведомлений."""
+
+        async def run() -> object:
+            import asyncpg
+
+            conn = await asyncpg.connect(TEST_DATABASE_URL)
+            try:
+                return await conn.fetchval(query, *args)
+            finally:
+                await conn.close()
+
+        return asyncio.run(run())
+
     def login(self, username: str, password: str = PASSWORD) -> dict:
         response = self.post("/api/auth/login", json={"username": username, "password": password})
         assert response.status_code == 200, response.text
