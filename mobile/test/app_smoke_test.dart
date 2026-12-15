@@ -1,5 +1,7 @@
+import 'package:donish/api/json.dart';
 import 'package:donish/app_state.dart';
 import 'package:donish/main.dart';
+import 'package:donish/screens/classes.dart';
 import 'package:donish/screens/manage_tasks.dart';
 import 'package:donish/theme.dart';
 import 'package:donish/widgets/markdown_field.dart';
@@ -64,7 +66,43 @@ void main() {
       expect(controller.text.contains(r'$'), isTrue);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('карточки домашнего задания: ученик и учитель ($brightness)', (tester) async {
+      final state = await _state({'server_url': 'http://localhost:8000'});
+      final due = DateTime.now().add(const Duration(days: 2)).toUtc().toIso8601String();
+      J homework(bool teacher, int solved) => J({
+            'id': 1,
+            'class_id': 1,
+            'class_title': '9 «Б»',
+            'teacher_name': 'Анна Иванова',
+            'title': 'Равномерное движение',
+            'description': '',
+            'due_at': due,
+            'tasks_count': 3,
+            'solved_count': solved,
+            'students_count': 20,
+            'completed_count': teacher ? 5 : null,
+            'is_overdue': false,
+            'can_edit': teacher,
+          });
+      await tester.pumpWidget(
+        _wrap(
+          state,
+          Column(children: [HomeworkCard(homework: homework(false, 1)), HomeworkCard(homework: homework(false, 3)), HomeworkCard(homework: homework(true, 0))]),
+          brightness,
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Решено 1 из 3'), findsOneWidget);
+      expect(find.text('Выполнено'), findsOneWidget);
+      expect(find.text('Выполнили 5 из 20'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   }
+
+  test('срок домашнего задания по умолчанию — через неделю в 20:00', () {
+    expect(defaultHomeworkDue(DateTime(2026, 12, 30, 9, 15)), DateTime(2027, 1, 6, 20));
+  });
 
   test('вставка LaTeX: вне формулы оборачивается в \$…\$, курсор внутри скобок', () {
     final controller = TextEditingController(text: 'v = ');

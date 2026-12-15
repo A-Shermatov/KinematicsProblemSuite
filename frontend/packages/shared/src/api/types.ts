@@ -727,6 +727,96 @@ export interface CollectionInput {
   task_ids: number[];
 }
 
+// ---------- Классы и домашние задания ----------
+
+export interface SchoolClass {
+  id: number;
+  title: string;
+  description: string;
+  teacher_id: number;
+  teacher_name: string;
+  /** Код-приглашение — только учителю класса. */
+  invite_code: string | null;
+  students_count: number;
+  homeworks_count: number;
+  /** Текущий пользователь — учитель этого класса (или админ). */
+  is_teacher: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ClassInput {
+  title: string;
+  description: string;
+}
+
+export interface ClassStudent {
+  id: number;
+  username: string;
+  first_name: string;
+  last_name: string;
+  avatar_url: string | null;
+  joined_at: string;
+  /** Сколько домашних заданий ученик выполнил целиком. */
+  completed_homeworks: number;
+}
+
+export interface Homework {
+  id: number;
+  class_id: number;
+  class_title: string;
+  teacher_name: string;
+  title: string;
+  description: string;
+  due_at: string;
+  tasks_count: number;
+  /** Сколько задач решил текущий пользователь. */
+  solved_count: number;
+  students_count: number;
+  /** Сколько учеников решили все задачи — только учителю. */
+  completed_count: number | null;
+  /** Срок прошёл, а у ученика решено не всё. */
+  is_overdue: boolean;
+  can_edit: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ClassDetail extends SchoolClass {
+  /** Только учителю класса. */
+  students: ClassStudent[];
+  homeworks: Homework[];
+}
+
+export interface HomeworkDetail extends Homework {
+  tasks: Task[];
+}
+
+export interface HomeworkInput {
+  title: string;
+  description: string;
+  due_at: string;
+  task_ids: number[];
+}
+
+/** solved — в срок, late — после срока, pending — ждёт проверки учителя, tried — были неверные попытки. */
+export type HomeworkCellStatus = "solved" | "late" | "pending" | "tried" | "none";
+
+export interface HomeworkProgress {
+  homework: Homework;
+  tasks: { id: number; title: string }[];
+  students: {
+    id: number;
+    username: string;
+    first_name: string;
+    last_name: string;
+    avatar_url: string | null;
+    solved_count: number;
+    late_count: number;
+    cells: { task_id: number; status: HomeworkCellStatus; solved_at: string | null; attempts_count: number }[];
+  }[];
+}
+
 export type TaskProgress = "solved" | "unsolved" | "new";
 
 export interface TelegramStatus {

@@ -30,6 +30,7 @@ const NAV: NavItem[] = [
   { to: "/olympiads", label: t("Олимпиады") },
   { to: "/teachers", label: t("Учителя") },
   { to: "/leaderboard", label: t("Рейтинг") },
+  { to: "/classes", label: t("Классы"), roles: ["student", "teacher", "admin"] },
   { to: "/attempts", label: t("Решения"), roles: ["student", "teacher", "admin"] },
   { to: "/manage/tasks", label: t("Мои задачи"), roles: ["teacher", "admin"] },
 ];

@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api/client.dart';
 import 'api/models.dart';
+import 'offline.dart';
 
 /// Состояние приложения: адрес сервера, язык, токены и текущий пользователь.
 class AppState extends ChangeNotifier {
@@ -19,6 +22,7 @@ class AppState extends ChangeNotifier {
   final SharedPreferences _prefs;
   final navigatorKey = GlobalKey<NavigatorState>();
   late final ApiClient api = ApiClient(this);
+  late final OfflineStore offline = OfflineStore(_prefs);
 
   String? baseUrl;
   String lang = 'ru';
@@ -29,6 +33,14 @@ class AppState extends ChangeNotifier {
 
   /// false, пока восстанавливается сессия при запуске.
   bool ready = false;
+
+  /// Сервер не отвечает: экраны показывают сохранённые данные, ответы копятся в очереди.
+  bool isOffline = false;
+
+  /// Как часто проверять, не появилась ли связь.
+  static const retryInterval = Duration(seconds: 20);
+  Timer? _retryTimer;
+  Future<void>? _flushing;
 
   static Future<AppState> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -54,6 +66,60 @@ class AppState extends ChangeNotifier {
     }
     ready = true;
     notifyListeners();
+  }
+
+  /// Вызывается после каждого запроса: ответил ли сервер.
+  void reportReachable(bool reachable) {
+    if (reachable) {
+      _retryTimer?.cancel();
+      _retryTimer = null;
+      if (isOffline) {
+        isOffline = false;
+        notifyListeners();
+      }
+      if (offline.queue.isNotEmpty) unawaited(flushQueue());
+    } else {
+      _retryTimer ??= Timer.periodic(retryInterval, (_) => unawaited(retryConnection()));
+      if (!isOffline) {
+        isOffline = true;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// В очереди появился ответ — обновить плашку и экран задачи.
+  void queueChanged() => notifyListeners();
+
+  /// Проверяет связь с сервером (кнопка «Повторить» и таймер в офлайне).
+  Future<bool> retryConnection() async {
+    final base = baseUrl;
+    if (base == null) return false;
+    try {
+      await api.checkServer(base);
+      reportReachable(true);
+      return true;
+    } on ApiException {
+      return false;
+    }
+  }
+
+  /// Отправляет ответы, накопленные без связи. Один проход за раз.
+  Future<void> flushQueue() => _flushing ??= _flush().whenComplete(() => _flushing = null);
+
+  Future<void> _flush() async {
+    if (user == null) return;
+    var changed = false;
+    for (final item in offline.queue) {
+      try {
+        await api.submit(item.taskId, item.answer, null, queueIfOffline: false);
+      } on ApiException catch (e) {
+        // Нет связи — попробуем позже. Ошибку сервера (задачу удалили и т. п.) повторять бессмысленно.
+        if (e.status == null) break;
+      }
+      await offline.remove(item.id);
+      changed = true;
+    }
+    if (changed) notifyListeners();
   }
 
   /// Абсолютный адрес картинки: сервер отдаёт пути вида /uploads/….
@@ -132,6 +198,11 @@ class AppState extends ChangeNotifier {
     accessToken = null;
     refreshToken = null;
     user = null;
+    // Кэш и неотправленные ответы принадлежат прежнему аккаунту и серверу.
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    isOffline = false;
+    await offline.clear();
     try {
       await _secure.delete(key: _accessKey);
       await _secure.delete(key: _refreshKey);

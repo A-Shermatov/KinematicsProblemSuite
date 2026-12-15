@@ -6,6 +6,7 @@ import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'catalog.dart';
+import 'classes.dart';
 import 'collections.dart';
 import 'olympiads.dart';
 import 'profile.dart';
@@ -21,14 +22,26 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  late Future<(J, List<J>)> _future = _load();
+  late Future<(J, List<J>, List<J>)> _future = _load();
 
-  Future<(J, List<J>)> _load() async {
+  Future<(J, List<J>, List<J>)> _load() async {
     final api = AppScope.read(context).api;
-    final results = await Future.wait<Object>([api.getJ('/api/stats/me'), api.getList('/api/olympiads')]);
+    final student = AppScope.read(context).user?.isStudent ?? false;
+    final results = await Future.wait<Object>([
+      api.getJ('/api/stats/me'),
+      api.getList('/api/olympiads'),
+      // Ученику — открытые домашние задания; ошибка здесь не должна ломать главную.
+      if (student) api.getList('/api/homeworks').catchError((Object _) => <J>[]),
+    ]);
     final olympiads = (results[1] as List<J>).where((o) => o.s('phase') == 'running' || o.s('phase') == 'upcoming').toList()
       ..sort((a, b) => a.s('starts_at').compareTo(b.s('starts_at')));
-    return (results[0] as J, olympiads);
+    final now = DateTime.now();
+    final homeworks = results.length > 2
+        ? (results[2] as List<J>)
+            .where((h) => (h.t('due_at')?.isAfter(now) ?? false) && h.i('solved_count') < h.i('tasks_count'))
+            .toList()
+        : <J>[];
+    return (results[0] as J, olympiads, homeworks);
   }
 
   Future<void> _reload() async {
@@ -60,12 +73,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         actions: const [ThemeToggleButton(), SizedBox(width: 8)],
       ),
-      body: FutureBuilder<(J, List<J>)>(
+      body: FutureBuilder<(J, List<J>, List<J>)>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.hasError) return ErrorView(message: '${snapshot.error}', onRetry: _reload);
           if (!snapshot.hasData) return const LoadingView();
-          final (stats, olympiads) = snapshot.data!;
+          final (stats, olympiads, homeworks) = snapshot.data!;
           return RefreshIndicator(
             onRefresh: _reload,
             child: ListView(
@@ -75,6 +88,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const SizedBox(height: 4),
                 Text(s['hello_sub'], style: TextStyle(color: p.muted)),
                 const SizedBox(height: 16),
+                if (homeworks.isNotEmpty) ...[
+                  SectionTitle(s['homeworks'], action: s['classes'], onAction: () => push<void>(context, const ClassesScreen())),
+                  for (final hw in homeworks.take(3)) ...[HomeworkCard(homework: hw, onReturn: _reload), const SizedBox(height: 8)],
+                  const SizedBox(height: 8),
+                ],
                 _StatsGrid(stats: stats, isStudent: user.isStudent),
                 if (olympiads.isNotEmpty) ...[
                   SectionTitle(s['olympiads_soon']),
@@ -162,6 +180,7 @@ class _QuickGrid extends StatelessWidget {
     final s = S.of(context);
     final p = context.palette;
     final items = [
+      (Icons.groups_rounded, s['classes'], p.primary, () => push(context, const ClassesScreen())),
       if (isStudent) (Icons.fitness_center_rounded, s['practice'], p.primary, () => push(context, const PracticeScreen())),
       (Icons.collections_bookmark_rounded, s['collections'], p.success, () => push(context, const CollectionsScreen())),
       (Icons.school_rounded, s['teachers'], p.warning, () => push(context, const TeachersScreen())),

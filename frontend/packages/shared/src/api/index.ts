@@ -33,6 +33,13 @@ import type {
   Collection,
   CollectionDetail,
   CollectionInput,
+  SchoolClass,
+  ClassDetail,
+  ClassInput,
+  Homework,
+  HomeworkDetail,
+  HomeworkInput,
+  HomeworkProgress,
   TaskProgress,
   TaskHelp,
   ImportCapabilities,
@@ -186,6 +193,26 @@ export const api = {
     create: (data: CollectionInput) => request<Collection>("/api/collections", { method: "POST", json: data }),
     update: (id: number, data: CollectionInput) => request<Collection>(`/api/collections/${id}`, { method: "PUT", json: data }),
     remove: (id: number) => request<void>(`/api/collections/${id}`, { method: "DELETE" }),
+  },
+
+  classes: {
+    list: () => request<SchoolClass[]>("/api/classes"),
+    get: (id: number) => request<ClassDetail>(`/api/classes/${id}`),
+    create: (data: ClassInput) => request<SchoolClass>("/api/classes", { method: "POST", json: data }),
+    update: (id: number, data: ClassInput) => request<SchoolClass>(`/api/classes/${id}`, { method: "PUT", json: data }),
+    remove: (id: number) => request<void>(`/api/classes/${id}`, { method: "DELETE" }),
+    join: (code: string) => request<SchoolClass>("/api/classes/join", { method: "POST", json: { code } }),
+    newInviteCode: (id: number) => request<SchoolClass>(`/api/classes/${id}/invite-code`, { method: "POST" }),
+    removeStudent: (id: number, studentId: number) => request<void>(`/api/classes/${id}/students/${studentId}`, { method: "DELETE" }),
+    addHomework: (id: number, data: HomeworkInput) => request<Homework>(`/api/classes/${id}/homeworks`, { method: "POST", json: data }),
+  },
+
+  homeworks: {
+    list: (query: { class_id?: number } = {}) => request<Homework[]>("/api/homeworks", { query }),
+    get: (id: number) => request<HomeworkDetail>(`/api/homeworks/${id}`),
+    progress: (id: number) => request<HomeworkProgress>(`/api/homeworks/${id}/progress`),
+    update: (id: number, data: HomeworkInput) => request<Homework>(`/api/homeworks/${id}`, { method: "PUT", json: data }),
+    remove: (id: number) => request<void>(`/api/homeworks/${id}`, { method: "DELETE" }),
   },
 
   sources: {

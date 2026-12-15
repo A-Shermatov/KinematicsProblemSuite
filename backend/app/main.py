@@ -16,6 +16,8 @@ from app.db import apply_migrations, create_pool
 from app.modules.admin.router import router as admin_router
 from app.modules.auth import queries as auth_q
 from app.modules.auth.router import router as auth_router
+from app.modules.classes.router import homeworks_router
+from app.modules.classes.router import router as classes_router
 from app.modules.collections.router import router as collections_router
 from app.modules.content.router import router as content_router
 from app.modules.geo.router import router as geo_router
@@ -95,6 +97,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         imports_router,
         content_router,
         collections_router,
+        classes_router,
+        homeworks_router,
         telegram_router,
         solutions_router,
         stats_router,
