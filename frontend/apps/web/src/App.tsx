@@ -17,6 +17,7 @@ import { TeacherPage, TeacherSettings, Teachers } from "./pages/Teachers";
 import { ImportTasks } from "./pages/manage/ImportTasks";
 import { CollectionEditor, ManageCollections } from "./pages/manage/ManageCollections";
 import { CollectionPage, CollectionsPage, PracticePage } from "./pages/Collections";
+import { ClassPage, ClassesPage, HomeworkEditor, HomeworkPage } from "./pages/Classes";
 
 setDocumentTitleSuffix(APP_NAME);
 
@@ -42,6 +43,12 @@ export function AppRoutes() {
         <Route path="collections/:collectionId" element={<CollectionPage />} />
         <Route path="practice" element={<RequireAuth><PracticePage /></RequireAuth>} />
         <Route path="practice/:progress" element={<RequireAuth><PracticePage /></RequireAuth>} />
+        <Route path="classes" element={<RequireAuth><ClassesPage /></RequireAuth>} />
+        <Route path="classes/join/:code" element={<RequireAuth><ClassesPage /></RequireAuth>} />
+        <Route path="classes/:classId" element={<RequireAuth><ClassPage /></RequireAuth>} />
+        <Route path="classes/:classId/homeworks/new" element={<RequireAuth roles={["teacher", "admin"]}><HomeworkEditor /></RequireAuth>} />
+        <Route path="homeworks/:homeworkId" element={<RequireAuth><HomeworkPage /></RequireAuth>} />
+        <Route path="homeworks/:homeworkId/edit" element={<RequireAuth roles={["teacher", "admin"]}><HomeworkEditor /></RequireAuth>} />
         <Route path="themes/:themeId" element={<ThemeTasks />} />
         <Route path="sources" element={<SourcesPage />} />
         <Route path="sources/:sourceId" element={<SourceTasksPage />} />

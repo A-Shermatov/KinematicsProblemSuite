@@ -20,6 +20,7 @@ import {
   useAuth,
   useDocumentTitle,
   type Attempt,
+  type Homework,
   type StudentStats,
   type TeacherStats,
   t,
@@ -48,7 +49,40 @@ function RecentAttempts({ attempts, showStudent }: { attempts: Attempt[]; showSt
   );
 }
 
-function StudentDashboard({ stats, attempts }: { stats: StudentStats; attempts: Attempt[] }) {
+/** Текущие домашние задания ученика: не выполненные и со сроком в будущем или просроченные. */
+function HomeworkCard({ homeworks }: { homeworks: Homework[] }) {
+  const open = homeworks.filter((homework) => homework.tasks_count > homework.solved_count).slice(0, 5);
+  if (open.length === 0) return null;
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center justify-between border-b border-border px-5 py-4">
+        <h2 className="font-semibold text-fg">{t("Домашние задания")}</h2>
+        <Link to="/classes" className="text-sm text-primary hover:underline">
+          {t("Все")}
+        </Link>
+      </div>
+      <ul className="divide-y divide-border">
+        {open.map((homework) => (
+          <li key={homework.id}>
+            <Link to={`/homeworks/${homework.id}`} className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-surface-2">
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium text-fg">{homework.title}</p>
+                <p className="truncate text-xs text-muted">
+                  {homework.class_title} · {t("Решено {0} из {1}", [homework.solved_count, homework.tasks_count])}
+                </p>
+              </div>
+              <Badge tone={homework.is_overdue ? "danger" : "primary"}>
+                {homework.is_overdue ? t("Просрочено") : t("до {0}", [formatDateTime(homework.due_at)])}
+              </Badge>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function StudentDashboard({ stats, attempts, homeworks }: { stats: StudentStats; attempts: Attempt[]; homeworks: Homework[] }) {
   const accuracy = stats.correct + stats.incorrect > 0 ? Math.round((stats.correct / (stats.correct + stats.incorrect)) * 100) : 0;
   return (
     <div className="space-y-8">
@@ -58,6 +92,7 @@ function StudentDashboard({ stats, attempts }: { stats: StudentStats; attempts: 
         <StatCard label={t("Точность")} value={`${accuracy}%`} hint={t("доля верных автопроверок")} tone="primary" />
         <StatCard label={t("На проверке")} value={stats.pending} tone="warning" />
       </div>
+      <HomeworkCard homeworks={homeworks} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-6">
           <h2 className="mb-5 font-semibold text-fg">{t("Прогресс по темам")}</h2>
@@ -129,7 +164,9 @@ export function Dashboard() {
       stats.role === "student" && user ? api.stats.achievements(user.id) : Promise.resolve(null),
     ]);
     const activity = stats.role === "student" && user ? await api.stats.activity(user.id) : null;
-    return { stats, attempts, achievements, activity };
+    // Домашние задания не должны ломать кабинет, если их не удалось загрузить.
+    const homeworks = stats.role === "student" ? await api.homeworks.list().catch(() => []) : [];
+    return { stats, attempts, achievements, activity, homeworks };
   }, [user?.id]);
 
   if (!user) return null;
@@ -167,7 +204,7 @@ export function Dashboard() {
       )}
       {loading && <Loading />}
       {error && <ErrorMessage>{error}</ErrorMessage>}
-      {stats?.role === "student" && <StudentDashboard stats={stats} attempts={attempts} />}
+      {stats?.role === "student" && <StudentDashboard stats={stats} attempts={attempts} homeworks={data?.homeworks ?? []} />}
       {data?.activity && (
         <div className="mt-8">
           <ActivityHeatmap activity={data.activity} />

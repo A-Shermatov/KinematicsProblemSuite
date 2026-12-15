@@ -64,7 +64,7 @@ export function ManageCollections() {
 }
 
 /** Поиск задач для добавления в подборку. */
-function TaskSearch({ exclude, onAdd }: { exclude: Set<number>; onAdd: (task: Task) => void }) {
+export function TaskSearch({ exclude, onAdd }: { exclude: Set<number>; onAdd: (task: Task) => void }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Task[]>([]);
   const [loading, setLoading] = useState(false);
