@@ -12,12 +12,15 @@ from app.deps import Conn, User
 
 router = APIRouter(prefix="/telegram", tags=["telegram"])
 
-STATUS = "SELECT username, daily_task, notify, linked_at FROM telegram_links WHERE user_id = $1"
+STATUS = "SELECT username, daily_task, notify, streak_reminder, linked_at FROM telegram_links WHERE user_id = $1"
 NEW_CODE = """
 WITH cleanup AS (DELETE FROM telegram_link_codes WHERE user_id = $1 OR expires_at < now())
 INSERT INTO telegram_link_codes (code, user_id, expires_at) VALUES ($2, $1, now() + interval '15 minutes')
 """
-UPDATE_SETTINGS = "UPDATE telegram_links SET daily_task = $2, notify = $3 WHERE user_id = $1 RETURNING user_id"
+UPDATE_SETTINGS = """
+UPDATE telegram_links SET daily_task = $2, notify = $3, streak_reminder = COALESCE($4, streak_reminder)
+WHERE user_id = $1 RETURNING user_id
+"""
 UNLINK = "DELETE FROM telegram_links WHERE user_id = $1"
 
 
@@ -32,11 +35,14 @@ class TelegramStatus(BaseModel):
     username: str = ""
     daily_task: bool = True
     notify: bool = True
+    streak_reminder: bool = True
 
 
 class TelegramSettingsIn(BaseModel):
     daily_task: bool
     notify: bool
+    # Вечернее напоминание «серия под угрозой». Не передано — не меняем (старые версии приложения).
+    streak_reminder: bool | None = None
 
 
 class LinkOut(BaseModel):
@@ -56,6 +62,7 @@ async def _status(conn: Conn, user_id: int) -> TelegramStatus:
         username=row["username"],
         daily_task=row["daily_task"],
         notify=row["notify"],
+        streak_reminder=row["streak_reminder"],
     )
 
 
@@ -76,7 +83,7 @@ async def create_link(user: User, conn: Conn) -> LinkOut:
 
 @router.put("", response_model=TelegramStatus)
 async def update_settings(data: TelegramSettingsIn, user: User, conn: Conn) -> TelegramStatus:
-    if await conn.fetchval(UPDATE_SETTINGS, user.id, data.daily_task, data.notify) is None:
+    if await conn.fetchval(UPDATE_SETTINGS, user.id, data.daily_task, data.notify, data.streak_reminder) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Telegram не привязан")
     return await _status(conn, user.id)
 

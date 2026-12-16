@@ -21,12 +21,14 @@ import {
   useDocumentTitle,
   type Attempt,
   type Homework,
+  type Streak,
   type StudentStats,
   type TeacherStats,
   t,
 } from "@kps/shared";
 import { Achievements } from "../components/Achievements";
 import { ActivityHeatmap } from "../components/ActivityHeatmap";
+import { StreakCard } from "../components/StreakCard";
 import { ADMIN_URL } from "../config";
 
 function RecentAttempts({ attempts, showStudent }: { attempts: Attempt[]; showStudent?: boolean }) {
@@ -82,10 +84,21 @@ function HomeworkCard({ homeworks }: { homeworks: Homework[] }) {
   );
 }
 
-function StudentDashboard({ stats, attempts, homeworks }: { stats: StudentStats; attempts: Attempt[]; homeworks: Homework[] }) {
+function StudentDashboard({
+  stats,
+  attempts,
+  homeworks,
+  streak,
+}: {
+  stats: StudentStats;
+  attempts: Attempt[];
+  homeworks: Homework[];
+  streak: Streak | null;
+}) {
   const accuracy = stats.correct + stats.incorrect > 0 ? Math.round((stats.correct / (stats.correct + stats.incorrect)) * 100) : 0;
   return (
     <div className="space-y-8">
+      {streak && <StreakCard streak={streak} />}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label={t("Решено задач")} value={stats.solved_tasks} tone="success" />
         <StatCard label={t("Всего попыток")} value={stats.attempts} />
@@ -166,7 +179,9 @@ export function Dashboard() {
     const activity = stats.role === "student" && user ? await api.stats.activity(user.id) : null;
     // Домашние задания не должны ломать кабинет, если их не удалось загрузить.
     const homeworks = stats.role === "student" ? await api.homeworks.list().catch(() => []) : [];
-    return { stats, attempts, achievements, activity, homeworks };
+    // Серия тоже не должна ломать кабинет.
+    const streak = stats.role === "student" ? await api.streak.me().catch(() => null) : null;
+    return { stats, attempts, achievements, activity, homeworks, streak };
   }, [user?.id]);
 
   if (!user) return null;
@@ -206,7 +221,7 @@ export function Dashboard() {
       )}
       {loading && <Loading />}
       {error && <ErrorMessage>{error}</ErrorMessage>}
-      {stats?.role === "student" && <StudentDashboard stats={stats} attempts={attempts} homeworks={data?.homeworks ?? []} />}
+      {stats?.role === "student" && <StudentDashboard stats={stats} attempts={attempts} homeworks={data?.homeworks ?? []} streak={data?.streak ?? null} />}
       {data?.activity && (
         <div className="mt-8">
           <ActivityHeatmap activity={data.activity} />

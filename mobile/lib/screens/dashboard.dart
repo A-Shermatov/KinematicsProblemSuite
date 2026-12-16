@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/streak_card.dart';
 import 'catalog.dart';
 import 'classes.dart';
 import 'collections.dart';
@@ -22,9 +23,9 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  late Future<(J, List<J>, List<J>)> _future = _load();
+  late Future<(J, List<J>, List<J>, J?)> _future = _load();
 
-  Future<(J, List<J>, List<J>)> _load() async {
+  Future<(J, List<J>, List<J>, J?)> _load() async {
     final api = AppScope.read(context).api;
     final student = AppScope.read(context).user?.isStudent ?? false;
     final results = await Future.wait<Object>([
@@ -33,6 +34,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // Ученику — открытые домашние задания; ошибка здесь не должна ломать главную.
       if (student) api.getList('/api/homeworks').catchError((Object _) => <J>[]),
     ]);
+    // Серия дней: старый сервер без /api/streak или ошибка — просто не показываем карточку.
+    final J? streak = student ? await api.getJ('/api/streak').then<J?>((s) => s).catchError((Object _) => null) : null;
     final olympiads = (results[1] as List<J>).where((o) => o.s('phase') == 'running' || o.s('phase') == 'upcoming').toList()
       ..sort((a, b) => a.s('starts_at').compareTo(b.s('starts_at')));
     final now = DateTime.now();
@@ -41,7 +44,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             .where((h) => (h.t('due_at')?.isAfter(now) ?? false) && h.i('solved_count') < h.i('tasks_count'))
             .toList()
         : <J>[];
-    return (results[0] as J, olympiads, homeworks);
+    return (results[0] as J, olympiads, homeworks, streak);
   }
 
   Future<void> _reload() async {
@@ -73,12 +76,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         actions: const [ThemeToggleButton(), SizedBox(width: 8)],
       ),
-      body: FutureBuilder<(J, List<J>, List<J>)>(
+      body: FutureBuilder<(J, List<J>, List<J>, J?)>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.hasError) return ErrorView(message: '${snapshot.error}', onRetry: _reload);
           if (!snapshot.hasData) return const LoadingView();
-          final (stats, olympiads, homeworks) = snapshot.data!;
+          final (stats, olympiads, homeworks, streak) = snapshot.data!;
           return RefreshIndicator(
             onRefresh: _reload,
             child: ListView(
@@ -88,6 +91,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const SizedBox(height: 4),
                 Text(s['hello_sub'], style: TextStyle(color: p.muted)),
                 const SizedBox(height: 16),
+                if (streak != null) ...[
+                  StreakCard(
+                    streak: streak,
+                    onSolve: () async {
+                      await push<void>(context, const PracticeScreen());
+                      if (mounted) await _reload();
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 if (homeworks.isNotEmpty) ...[
                   SectionTitle(s['homeworks'], action: s['classes'], onAction: () => push<void>(context, const ClassesScreen())),
                   for (final hw in homeworks.take(3)) ...[HomeworkCard(homework: hw, onReturn: _reload), const SizedBox(height: 8)],
