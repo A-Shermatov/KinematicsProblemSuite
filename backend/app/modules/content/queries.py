@@ -277,9 +277,11 @@ WHERE k.is_active AND k.id = ANY($1::bigint[])
 """
 
 
-# Первая задача новичка: самая лёгкая с автопроверкой, за которую он ещё не брался, — сначала из выбранных
-# предметов, а если там пусто, из любых. Среди одинаково лёгких — та, которую решило больше учеников.
-# $1 — ученик, $2 — его предметы (пустой массив — любые), $3 — задача, которую пропустить (или NULL).
+# Первая задача новичка: с автопроверкой, за которую он ещё не брался, — сначала из выбранных предметов,
+# а если там пусто, из любых. Сложность — по классу: самая лёгкая из тех, что не ниже стартовой ($4);
+# если таких нет — самая сложная из тех, что легче. Среди равных — та, которую решило больше учеников.
+# $1 — ученик, $2 — его предметы (пустой массив — любые), $3 — задача, которую пропустить (или NULL),
+# $4 — стартовая сложность (см. levels.start_difficulty).
 STARTER_TASK = f"""
 SELECT {TASK_PUBLIC_COLUMNS}, FALSE AS solved
 {TASK_FROM}
@@ -289,7 +291,8 @@ WHERE k.is_active AND t.is_active AND s.is_active
   AND ($3::bigint IS NULL OR k.id <> $3)
   AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.task_id = k.id AND a.student_id = $1)
 ORDER BY (cardinality($2::bigint[]) = 0 OR t.subject_id = ANY($2::bigint[])) DESC,
-         k.difficulty,
+         k.difficulty >= $4::int DESC,
+         CASE WHEN k.difficulty >= $4::int THEN k.difficulty ELSE -k.difficulty END,
          (SELECT count(DISTINCT a.student_id) FROM attempts a WHERE a.task_id = k.id AND a.status = 'correct') DESC,
          k.id
 LIMIT 1

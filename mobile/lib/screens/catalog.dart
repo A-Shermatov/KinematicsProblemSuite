@@ -6,6 +6,7 @@ import '../api/json.dart';
 import '../api/models.dart';
 import '../app_state.dart';
 import '../l10n.dart';
+import '../levels.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'task.dart';
@@ -145,7 +146,11 @@ class TopicsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final api = AppScope.read(context).api;
+    final app = AppScope.read(context);
+    final api = app.api;
+    final user = app.user;
+    // Подсказка «с чего начать» — ученикам (по классу) и гостям; учителям она не нужна.
+    final start = user == null || user.isStudent ? (user?.startDifficulty ?? defaultStartDifficulty) : null;
     return Scaffold(
       appBar: AppBar(title: Text(subject.title)),
       body: AsyncView<List<Topic>>(
@@ -165,7 +170,10 @@ class TopicsScreen extends StatelessWidget {
                       icon: Icons.topic_outlined,
                       title: topic.title,
                       subtitle: s.f('tasks_count', [topic.tasksCount]),
-                      onTap: () => push(context, TasksScreen(title: topic.title, load: () => api.tasks(topicId: topic.id))),
+                      onTap: () => push(
+                        context,
+                        TasksScreen(title: topic.title, load: () => api.tasks(topicId: topic.id), startDifficulty: start),
+                      ),
                     );
                   },
                 ),
@@ -179,10 +187,13 @@ enum Progress { all, unsolved, solved }
 
 /// Список задач с фильтром «Все / Не решённые / Решённые».
 class TasksScreen extends StatefulWidget {
-  const TasksScreen({super.key, required this.title, required this.load});
+  const TasksScreen({super.key, required this.title, required this.load, this.startDifficulty});
 
   final String title;
   final Future<List<Task>> Function() load;
+
+  /// Задано — над списком показываем задачу, с которой начать (см. pickNextTask).
+  final int? startDifficulty;
 
   @override
   State<TasksScreen> createState() => _TasksScreenState();
@@ -217,6 +228,7 @@ class _TasksScreenState extends State<TasksScreen> {
           Expanded(
             child: TaskList(
               load: widget.load,
+              startDifficulty: _progress == Progress.all ? widget.startDifficulty : null,
               filter: (task) => switch (_progress) {
                 Progress.all => true,
                 Progress.unsolved => !task.solved,
@@ -232,10 +244,13 @@ class _TasksScreenState extends State<TasksScreen> {
 
 /// Загружаемый список задач (с обновлением после возврата со страницы задачи).
 class TaskList extends StatelessWidget {
-  const TaskList({super.key, required this.load, this.filter});
+  const TaskList({super.key, required this.load, this.filter, this.startDifficulty});
 
   final Future<List<Task>> Function() load;
   final bool Function(Task task)? filter;
+
+  /// Задано — первой карточкой показываем задачу, с которой начать или продолжить.
+  final int? startDifficulty;
 
   @override
   Widget build(BuildContext context) {
@@ -243,6 +258,8 @@ class TaskList extends StatelessWidget {
       load: load,
       builder: (context, tasks, reload) {
         final visible = filter == null ? tasks : tasks.where(filter!).toList();
+        final next = startDifficulty == null ? null : pickNextTask(tasks, startDifficulty!);
+        final header = next == null ? 0 : 1;
         return RefreshIndicator(
           onRefresh: reload,
           child: visible.isEmpty
@@ -250,12 +267,58 @@ class TaskList extends StatelessWidget {
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   physics: const AlwaysScrollableScrollPhysics(),
-                  itemCount: visible.length,
+                  itemCount: visible.length + header,
                   separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (context, i) => TaskTile(task: visible[i], onReturn: reload),
+                  itemBuilder: (context, i) => i < header
+                      ? NextTaskCard(task: next!, started: tasks.any((task) => task.solved), onReturn: reload)
+                      : TaskTile(task: visible[i - header], onReturn: reload),
                 ),
         );
       },
+    );
+  }
+}
+
+/// «С чего начать» / «Следующая задача» над списком задач темы.
+class NextTaskCard extends StatelessWidget {
+  const NextTaskCard({super.key, required this.task, required this.started, this.onReturn});
+
+  final Task task;
+
+  /// В теме уже есть решённые задачи — пишем «Следующая задача».
+  final bool started;
+  final Future<void> Function()? onReturn;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final p = context.palette;
+    return AppCard(
+      key: const ValueKey('next-task'),
+      color: p.primarySoft,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      onTap: () async {
+        await push<void>(context, TaskScreen(taskId: task.id, title: task.title));
+        await onReturn?.call();
+      },
+      child: Row(
+        children: [
+          Icon(Icons.play_circle_fill_rounded, color: p.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s[started ? 'next_task' : 'start_here'], style: TextStyle(color: p.primary, fontSize: 12)),
+                const SizedBox(height: 2),
+                Text(task.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          DifficultyBadge(task.difficulty),
+        ],
+      ),
     );
   }
 }

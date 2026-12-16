@@ -68,6 +68,8 @@ const Map<String, Map<String, String>> _strings = {
   'tasks_count': {'ru': 'Задач: {0}', 'en': 'Tasks: {0}', 'tg': 'Масъалаҳо: {0}'},
   'all': {'ru': 'Все', 'en': 'All', 'tg': 'Ҳама'},
   'unsolved': {'ru': 'Не решённые', 'en': 'Unsolved', 'tg': 'Ҳалнашуда'},
+  'start_here': {'ru': 'С чего начать', 'en': 'Where to start', 'tg': 'Аз куҷо оғоз кардан'},
+  'next_task': {'ru': 'Следующая задача', 'en': 'Next task', 'tg': 'Масъалаи навбатӣ'},
   'solved': {'ru': 'Решённые', 'en': 'Solved', 'tg': 'Ҳалшуда'},
   'empty': {'ru': 'Здесь пока пусто', 'en': 'Nothing here yet', 'tg': 'Ҳоло холӣ аст'},
   'retry': {'ru': 'Повторить', 'en': 'Retry', 'tg': 'Такрор'},

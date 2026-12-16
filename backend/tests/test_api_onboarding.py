@@ -107,3 +107,45 @@ def test_starter_task_prefers_popular(client: ApiClient) -> None:
         assert client.attempt(client.student(name), popular["id"], "20").json()["status"] == "correct"
     assert quiet["id"] < popular["id"]
     assert client.get("/api/users/me/starter-task", client.student("newbie")).json()["id"] == popular["id"]
+
+
+def test_start_difficulty_by_grade(client: ApiClient) -> None:
+    token = client.student("ali")
+    assert client.get("/api/users/me", token).json()["start_difficulty"] == 100
+    for grade, level in ((7, 100), (8, 100), (9, 200), (10, 200), (11, 300)):
+        saved = client.put("/api/users/me/onboarding", token, json={"grade": grade})
+        assert saved.json()["start_difficulty"] == level, grade
+    # Чужим класс не виден — и уровень тоже.
+    me = client.get("/api/users/me", token).json()
+    assert client.get(f"/api/users/{me['id']}", client.student("vali")).json()["start_difficulty"] == 100
+
+
+def test_starter_task_by_grade(client: ApiClient) -> None:
+    _, theme = _subject(client, "Физика")
+    teacher = client.teacher()
+    easy = client.task(teacher, theme, difficulty=100)
+    middle = client.task(teacher, theme, difficulty=200)
+    hard = client.task(teacher, theme, difficulty=400)
+
+    # 7-й класс — самая лёгкая, 9-й — с 200, 11-й (старт 300) — ближайшая посложнее, 400.
+    for name, grade, expected in (("grade7", 7, easy), ("grade9", 9, middle), ("grade11", 11, hard)):
+        token = client.student(name)
+        client.put("/api/users/me/onboarding", token, json={"grade": grade})
+        assert client.get("/api/users/me/starter-task", token).json()["id"] == expected["id"], grade
+
+    # Задач не ниже стартовой нет — даём самую сложную из тех, что легче, а не самую лёгкую.
+    token = client.student("grade11b")
+    client.put("/api/users/me/onboarding", token, json={"grade": 11})
+    client.attempt(token, hard["id"], "20")
+    assert client.get("/api/users/me/starter-task", token).json()["id"] == middle["id"]
+
+
+def test_theme_tasks_from_easy_to_hard(client: ApiClient) -> None:
+    _, theme = _subject(client, "Физика")
+    teacher = client.teacher()
+    for level in (500, 100, 300, 100, 200):
+        client.task(teacher, theme, difficulty=level)
+    tasks = client.get("/api/tasks", None, params={"theme_id": theme}).json()
+    assert [task["difficulty"] for task in tasks] == [100, 100, 200, 300, 500]
+    # При равной сложности — в порядке добавления.
+    assert tasks[0]["id"] < tasks[1]["id"]
