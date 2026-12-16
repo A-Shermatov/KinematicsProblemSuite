@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 import '../widgets/photo_picker.dart';
 import '../widgets/rich_content.dart';
 import 'classes.dart';
+import 'help.dart';
 import 'manage_tasks.dart';
 
 /// Условие задачи, ответ (и/или фото решения), результат, подсказки и разбор.
@@ -166,10 +167,15 @@ class _TaskScreenState extends State<TaskScreen> {
             child: Text(classId != null ? s['ob_to_class'] : s['ob_to_home']),
           ),
           FilledButton(onPressed: () => Navigator.pop(context, 'more'), child: Text(s['ob_more'])),
+          TextButton(onPressed: () => Navigator.pop(context, 'help'), child: Text(s['how_it_works'])),
         ],
       ),
     );
     if (!mounted || choice == null) return;
+    if (choice == 'help') {
+      await push<void>(context, const HelpScreen());
+      return;
+    }
     final navigator = Navigator.of(context);
     if (choice == 'home') {
       if (classId != null) {
@@ -381,6 +387,23 @@ class _TaskScreenState extends State<TaskScreen> {
         textInputAction: TextInputAction.send,
         onSubmitted: (_) => _submit(),
         decoration: fieldDecoration(context, s['answer'], suffix: task.unit, icon: Icons.edit_note_rounded),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        task.answerType != 'number'
+            ? s['answer_format_text']
+            : (task.unit ?? '').isNotEmpty
+                ? s.f('answer_format_unit', [task.unit])
+                : s['answer_format_number'],
+        style: TextStyle(color: context.palette.muted, fontSize: 12),
+      ),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          onPressed: () => push(context, const HelpScreen(section: 'answer')),
+          icon: const Icon(Icons.help_outline_rounded, size: 18),
+          label: Text(s['answer_how']),
+        ),
       ),
       const SizedBox(height: 10),
       PhotoPicker(path: photo, onChanged: (path) => setState(() => _photoPath = path), required: task.checkMode == 'manual'),
