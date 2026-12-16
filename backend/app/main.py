@@ -31,6 +31,7 @@ from app.modules.teachers.router import router as teachers_router
 from app.modules.telegram.router import router as telegram_router
 from app.modules.users import queries as user_q
 from app.modules.users.router import router as users_router
+from app.ratelimit import RateLimiter
 from app.security import hash_password
 from app.storage import UPLOAD_URL_PREFIX
 
@@ -81,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Donish API", version="2.1.0", lifespan=lifespan)
     app.state.settings = settings
+    app.state.rate_limiter = RateLimiter()
 
     app.add_middleware(
         CORSMiddleware,

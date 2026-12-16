@@ -42,6 +42,11 @@ docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d 
 а также фото и PDF страниц задачника — через Google Gemini (бесплатный ключ из https://aistudio.google.com/apikey → `GEMINI_API_KEY` в `.env`).
 Распознанные задачи сначала показываются для проверки и правки, дубли отмечаются; сохраняются только подтверждённые.
 
+## Выкатка на сервер
+
+Копия базы перед выкаткой, откат, резервные копии по расписанию, лимиты частоты запросов, HTTPS и чек-лист
+проверки — в [docs/DEPLOY.md](docs/DEPLOY.md). Коротко: `deploy/deploy.sh` на сервере, при проблемах `deploy/rollback.sh`.
+
 ## Разработка без Docker
 
 ```bash
