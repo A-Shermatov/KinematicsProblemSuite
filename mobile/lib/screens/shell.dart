@@ -24,7 +24,7 @@ class ShellTab {
 List<ShellTab> tabsForRole(String role) {
   const home = ShellTab('tab_home', Icons.home_outlined, Icons.home_rounded, _dashboard);
   const tasks = ShellTab('tab_tasks', Icons.menu_book_outlined, Icons.menu_book_rounded, _catalog);
-  const olympiads = ShellTab('tab_olympiads', Icons.emoji_events_outlined, Icons.emoji_events_rounded, _olympiads);
+  const olympiads = ShellTab('nav_olympiads', Icons.emoji_events_outlined, Icons.emoji_events_rounded, _olympiads);
   const rating = ShellTab('tab_rating', Icons.leaderboard_outlined, Icons.leaderboard_rounded, _rating);
   const profile = ShellTab('tab_profile', Icons.person_outline_rounded, Icons.person_rounded, _profile);
   const grading = ShellTab('tab_grading', Icons.rate_review_outlined, Icons.rate_review_rounded, _grading);

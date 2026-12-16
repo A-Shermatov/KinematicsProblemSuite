@@ -34,7 +34,8 @@ class ImageBlock extends RichBlock {
   final String alt;
 }
 
-final _displayMath = RegExp(r'\$\$([\s\S]+?)\$\$');
+// $$…$$ — блочная формула, только если не «склеена» с текстом: $a$$b$ — это две строчные.
+final _displayMath = RegExp(r'(?:^|(?<=\s))\$\$([\s\S]+?)\$\$(?=\s|$)');
 final _heading = RegExp(r'^(#{1,6})\s+(.*)$');
 final _bullet = RegExp(r'^\s*[-*+]\s+(.*)$');
 final _ordered = RegExp(r'^\s*(\d+)[.)]\s+(.*)$');

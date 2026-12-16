@@ -136,7 +136,8 @@ ThemeData buildTheme(Brightness brightness) {
       height: 66,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
-          fontSize: 12,
+          fontSize: 11.5,
+          letterSpacing: -0.1,
           fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
           color: states.contains(WidgetState.selected) ? p.primary : p.muted,
         ),
@@ -195,6 +196,7 @@ InputDecoration fieldDecoration(BuildContext context, String label, {IconData? i
     suffixText: suffix,
     errorText: error,
     errorMaxLines: 3,
+    alignLabelWithHint: true,
     prefixIcon: icon == null ? null : Icon(icon),
     filled: true,
     fillColor: p.surface,

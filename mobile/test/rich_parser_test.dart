@@ -22,6 +22,13 @@ void main() {
     });
   });
 
+  test('склеенные строчные формулы не становятся блочной', () {
+    final blocks = parseBlocks(r'$\alpha$$\beta$$\gamma$');
+    expect(blocks.single, isA<ParagraphBlock>());
+    expect(parseInline((blocks.single as ParagraphBlock).text).where((t) => t.kind == InlineKind.math).length, 3);
+    expect(parseBlocks('до\n\$\$x^2\$\$\nпосле')[1], isA<MathBlock>());
+  });
+
   group('parseInline', () {
     test('формулы, жирный, курсив', () {
       final tokens = parseInline('Найдите **путь** \$s\$ за *время* t');

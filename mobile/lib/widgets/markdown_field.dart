@@ -44,10 +44,17 @@ const latexGroups = <String, List<(String, String)>>{
 void insertLatex(TextEditingController controller, String snippet) {
   final text = controller.text;
   final selection = controller.selection;
-  final start = selection.isValid ? selection.start : text.length;
-  final end = selection.isValid ? selection.end : text.length;
-  final before = text.substring(0, start);
-  final inside = RegExp(r'\$').allMatches(before.replaceAll(r'\$', '')).length.isOdd;
+  var start = selection.isValid ? selection.start : text.length;
+  var end = selection.isValid ? selection.end : text.length;
+  var before = text.substring(0, start);
+  var inside = RegExp(r'\$').allMatches(before.replaceAll(r'\$', '')).length.isOdd;
+  // Формула прямо перед курсором ($\alpha$|) — дописываем в неё, а не создаём $…$$…$.
+  if (!inside && start == end && before.endsWith(r'$') && !before.endsWith(r'\$') && !before.endsWith(r'$$')) {
+    start -= 1;
+    end -= 1;
+    before = text.substring(0, start);
+    inside = true;
+  }
   final insertion = inside ? snippet : '\$$snippet\$';
   final updated = text.replaceRange(start, end, insertion);
   // Курсор — внутрь первых пустых скобок, иначе в конец вставки.

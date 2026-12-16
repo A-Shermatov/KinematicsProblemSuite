@@ -42,14 +42,10 @@ class AdminDashboardScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 1.45,
-                children: [
+              AdaptiveGrid(
+      columns: 2,
+      spacing: 12,
+      children: [
                   StatTile(icon: Icons.school_rounded, value: '${stats.i('students')}', label: s['students']),
                   StatTile(icon: Icons.co_present_rounded, value: '${stats.i('teachers')}', label: s['teachers'], color: p.success),
                   StatTile(icon: Icons.library_books_rounded, value: '${stats.i('tasks')}', label: s['tasks_label'], color: p.warning),
