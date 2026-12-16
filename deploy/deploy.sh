@@ -7,6 +7,7 @@
 # Миграции базы применяет сам бэкенд при старте, поэтому копия базы делается ДО перезапуска.
 # Если что-то пошло не так — deploy/rollback.sh вернёт предыдущую версию.
 
+# shellcheck source-path=SCRIPTDIR source=common.sh
 . "$(dirname "$0")/common.sh"
 
 # Всё тело — в функции: bash прочитает скрипт целиком до git checkout,

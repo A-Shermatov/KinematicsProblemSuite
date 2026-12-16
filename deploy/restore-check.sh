@@ -11,6 +11,7 @@
 
 # Одинарные кавычки намеренно: $POSTGRES_USER и $POSTGRES_DB раскрываются внутри контейнера db.
 # shellcheck disable=SC2016
+# shellcheck source-path=SCRIPTDIR source=common.sh
 . "$(dirname "$0")/common.sh"
 
 dump="${1:-$(latest_dump)}"

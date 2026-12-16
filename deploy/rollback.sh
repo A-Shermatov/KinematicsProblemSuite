@@ -8,6 +8,7 @@
 # Если выкатка испортила данные, после отката восстановите копию, сделанную перед выкаткой:
 #   deploy/restore.sh "$(cat deploy/.state/previous_dump)"
 
+# shellcheck source-path=SCRIPTDIR source=common.sh
 . "$(dirname "$0")/common.sh"
 
 # Всё тело — в функции: bash прочитает скрипт целиком до git checkout,
