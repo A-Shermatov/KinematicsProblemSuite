@@ -49,6 +49,14 @@ services:
     depends_on:
       backend:
         condition: service_started
+    # Свой healthcheck: образ общий с backend, но бот не слушает порт 8000.
+    # Здоров, если за последние 2 минуты достучался до Telegram (getUpdates).
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/bot-alive') < 120 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
     restart: unless-stopped
 
   web:
