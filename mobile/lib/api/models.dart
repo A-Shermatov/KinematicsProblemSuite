@@ -25,6 +25,7 @@ class User {
     this.goal,
     this.subjectIds = const [],
     this.onboardingNeeded = false,
+    this.startDifficulty = 100,
   });
 
   factory User.fromJson(Json j) => User(
@@ -43,6 +44,7 @@ class User {
         goal: _strN(j['goal']),
         subjectIds: [for (final id in (j['subject_ids'] as List? ?? const [])) (id as num).toInt()],
         onboardingNeeded: j['onboarding_needed'] == true,
+        startDifficulty: _intN(j['start_difficulty']) ?? 100,
       );
 
   final int id;
@@ -64,6 +66,9 @@ class User {
 
   /// Ученику ещё не показывали знакомство с платформой.
   final bool onboardingNeeded;
+
+  /// С какой сложности начинать в теме (по классу). Задачи других уровней не скрываются.
+  final int startDifficulty;
 
   String get fullName => [firstName, lastName].where((p) => p.isNotEmpty).join(' ');
   bool get isStudent => role == 'student';

@@ -55,6 +55,8 @@ export interface User {
   subject_ids: number[];
   /** Ученику ещё не показывали знакомство с платформой. */
   onboarding_needed: boolean;
+  /** С какой сложности начинать в теме: зависит от класса, задачи других уровней не скрываются. */
+  start_difficulty?: number;
 }
 
 export type Goal = "olympiad" | "exam" | "school";

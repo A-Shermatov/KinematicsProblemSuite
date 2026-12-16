@@ -26,5 +26,6 @@ export { GradeDialog } from "./features/GradeDialog";
 export * from "./lib/format";
 export * from "./lib/hooks";
 export * from "./lib/onboarding";
+export * from "./lib/levels";
 export { renderMarkdown } from "./lib/markdown";
 export * from "./i18n";

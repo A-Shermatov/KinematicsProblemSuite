@@ -5,6 +5,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.modules.content.levels import DEFAULT_START_DIFFICULTY, start_difficulty
 from app.modules.geo.countries import COUNTRY_CODES, DEFAULT_COUNTRY
 from app.storage import public_url
 
@@ -37,6 +38,8 @@ class UserOut(BaseModel):
     subject_ids: list[int] = []
     # Ученику ещё не показывали знакомство с платформой.
     onboarding_needed: bool = False
+    # С какой сложности начинать в теме (зависит от класса). Задачи по классам не скрываются.
+    start_difficulty: int = DEFAULT_START_DIFFICULTY
 
     @classmethod
     def from_row(cls, row: Any) -> UserOut:
@@ -58,11 +61,20 @@ class UserOut(BaseModel):
             goal=row["goal"],
             subject_ids=list(row["subject_ids"] or []),
             onboarding_needed=row["role"] == "student" and row["onboarded_at"] is None,
+            start_difficulty=start_difficulty(row["grade"]),
         )
 
     def public(self) -> UserOut:
         """Для чужих глаз: без класса, цели и предметов."""
-        return self.model_copy(update={"grade": None, "goal": None, "subject_ids": [], "onboarding_needed": False})
+        return self.model_copy(
+            update={
+                "grade": None,
+                "goal": None,
+                "subject_ids": [],
+                "onboarding_needed": False,
+                "start_difficulty": DEFAULT_START_DIFFICULTY,
+            }
+        )
 
 
 def clean_place(value: str | None) -> str | None:

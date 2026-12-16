@@ -1071,6 +1071,10 @@ const dict: Dictionary = {
   "Ещё задача": "One more task",
   "Перейти в класс": "Go to class",
   "В личный кабинет": "To my dashboard",
+  // Тема: с какой задачи начать
+  "С чего начать:": "Where to start:",
+  "Следующая задача:": "Next task:",
+  "Решать": "Solve",
 };
 
 export default dict;
