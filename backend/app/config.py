@@ -35,6 +35,8 @@ class Settings:
     admin_password: str | None = None
     run_migrations: bool = True
     timezone: str = "Asia/Dushanbe"
+    # Ограничение частоты запросов (вход, регистрация, ИИ). Выключать только в тестах и при отладке.
+    rate_limit_enabled: bool = True
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -59,4 +61,5 @@ class Settings:
             admin_password=os.getenv("ADMIN_PASSWORD") or None,
             run_migrations=_env_bool("RUN_MIGRATIONS", True),
             timezone=os.getenv("TIMEZONE", "Asia/Dushanbe"),
+            rate_limit_enabled=_env_bool("RATE_LIMIT_ENABLED", True),
         )

@@ -12,8 +12,9 @@ import uuid
 from datetime import timedelta
 
 import asyncpg
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
+from app import ratelimit
 from app.config import Settings
 from app.deps import Conn, SettingsDep
 from app.modules.auth import passwords
@@ -64,7 +65,12 @@ async def check_region(conn: asyncpg.Connection, country_code: str, region_id: i
         raise HTTPException(422, detail="Область не из выбранной страны")
 
 
-@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=UserOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(ratelimit.per_ip("register", ratelimit.REGISTER_PER_IP))],
+)
 async def register(data: RegisterIn, conn: Conn) -> UserOut:
     await check_password(conn, data.password, data.username)
     await check_region(conn, data.country_code, data.region_id)
@@ -88,11 +94,20 @@ async def register(data: RegisterIn, conn: Conn) -> UserOut:
     return UserOut.from_row(row)
 
 
-@router.post("/login", response_model=TokenPair)
-async def login(data: LoginIn, conn: Conn, settings: SettingsDep) -> TokenPair:
+@router.post(
+    "/login",
+    response_model=TokenPair,
+    dependencies=[Depends(ratelimit.per_ip("login", ratelimit.LOGIN_PER_IP))],
+)
+async def login(data: LoginIn, conn: Conn, settings: SettingsDep, request: Request) -> TokenPair:
+    # Неудачные пароли считаются по логину с любых адресов: перебор пароля одного ученика упрётся в лимит,
+    # даже если идёт с разных IP. Удачный вход счётчик не трогает.
+    fails_key = f"login-fail:{data.username.strip().lower()}"
+    ratelimit.ensure_not_blocked(request, fails_key, ratelimit.LOGIN_FAILS_PER_USERNAME)
     row = await conn.fetchrow(user_q.GET_AUTH_BY_USERNAME, data.username)
     password_ok = verify_password(data.password, row["password_hash"] if row else _DUMMY_HASH)
     if row is None or not password_ok:
+        ratelimit.record(request, fails_key, ratelimit.LOGIN_FAILS_PER_USERNAME)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Неверное имя пользователя или пароль")
     if not row["is_active"]:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Аккаунт заблокирован")

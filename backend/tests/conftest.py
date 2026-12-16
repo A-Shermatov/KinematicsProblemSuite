@@ -68,8 +68,7 @@ def upload_dir(tmp_path: Path) -> Path:
     return tmp_path / "uploads"
 
 
-@pytest.fixture
-def client(database_url: str, upload_dir: Path) -> Iterator[ApiClient]:
+def _make_client(database_url: str, upload_dir: Path, *, rate_limit_enabled: bool) -> Iterator[ApiClient]:
     from fastapi.testclient import TestClient
 
     from app.config import Settings
@@ -83,9 +82,22 @@ def client(database_url: str, upload_dir: Path) -> Iterator[ApiClient]:
         admin_username=ADMIN_USERNAME,
         admin_password=ADMIN_PASSWORD,
         cors_origins=["http://testserver"],
+        rate_limit_enabled=rate_limit_enabled,
     )
     with TestClient(create_app(settings)) as test_client:
         yield ApiClient(test_client)
+
+
+@pytest.fixture
+def client(database_url: str, upload_dir: Path) -> Iterator[ApiClient]:
+    # Все запросы тестов идут с одного адреса, поэтому лимиты частоты здесь выключены;
+    # их проверяют отдельные тесты с фикстурой limited_client.
+    yield from _make_client(database_url, upload_dir, rate_limit_enabled=False)
+
+
+@pytest.fixture
+def limited_client(database_url: str, upload_dir: Path) -> Iterator[ApiClient]:
+    yield from _make_client(database_url, upload_dir, rate_limit_enabled=True)
 
 
 @dataclass

@@ -10,9 +10,10 @@ import re
 from pathlib import PurePath
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import ValidationError
 
+from app import ratelimit
 from app.deps import Conn, SettingsDep, Staff
 from app.modules.content.router import find_duplicates, insert_task
 from app.modules.content.schemas import TaskIn
@@ -54,8 +55,9 @@ async def capabilities(_: Staff) -> dict[str, object]:
 @router.post("/parse", response_model=ParseResult)
 async def parse(
     file: Annotated[UploadFile, File()],
-    _: Staff,
+    user: Staff,
     conn: Conn,
+    request: Request,
     model: Annotated[str | None, Form(description="Модель Gemini для фото/PDF; auto — по умолчанию")] = None,
 ) -> ParseResult:
     extension = PurePath(file.filename or "").suffix.lower()
@@ -77,6 +79,8 @@ async def parse(
             raw = parse_file(extension, content)
         else:
             method = "ai"
+            # Бесплатный лимит Gemini общий на всю платформу — один учитель не должен исчерпать его за всех.
+            ratelimit.check(request, f"ai:user:{user.id}", ratelimit.AI_PER_USER)
             raw, notes, used_model = await ai.recognize(content, AI_FORMATS[extension], model)
     except ImportFormatError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from None
@@ -141,10 +145,11 @@ async def upload_condition_image(
 
 
 @router.post("/translate", response_model=TranslateOut)
-async def translate(data: TranslateIn, _: Staff) -> TranslateOut:
+async def translate(data: TranslateIn, user: Staff, request: Request) -> TranslateOut:
     """Перевод условия (ИИ) с сохранением формул, параметров и рисунков — для вкладок EN/TJ в редакторе."""
     if data.source == data.target:
         raise HTTPException(422, detail="Выберите другой язык перевода")
+    ratelimit.check(request, f"ai:user:{user.id}", ratelimit.AI_PER_USER)
     fields = {"title": data.title, "condition": data.condition, "hints": data.hints, "explanation": data.explanation}
     try:
         result, model = await translate_fields(fields, data.source, data.target, data.model)
