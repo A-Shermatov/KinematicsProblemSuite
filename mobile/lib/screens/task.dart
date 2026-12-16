@@ -8,14 +8,21 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/photo_picker.dart';
 import '../widgets/rich_content.dart';
+import 'classes.dart';
 import 'manage_tasks.dart';
 
 /// Условие задачи, ответ (и/или фото решения), результат, подсказки и разбор.
 class TaskScreen extends StatefulWidget {
-  const TaskScreen({super.key, required this.taskId, this.title});
+  const TaskScreen({super.key, required this.taskId, this.title, this.welcome = false, this.classId});
 
   final int taskId;
   final String? title;
+
+  /// Первая задача после знакомства с платформой: подсказка сверху и поздравление после верного ответа.
+  final bool welcome;
+
+  /// Класс, в который ученик вступил при знакомстве, — после поздравления предложим перейти туда.
+  final int? classId;
 
   @override
   State<TaskScreen> createState() => _TaskScreenState();
@@ -107,6 +114,7 @@ class _TaskScreenState extends State<TaskScreen> {
         _photoPath = null;
         if (attempt.status == 'correct') _answer.clear();
       });
+      if (widget.welcome && attempt.status == 'correct') await _showFirstSolved();
     } on OfflineQueued catch (queued) {
       // Сервер недоступен: ответ лёг в очередь и показан ниже как «Ждёт отправки».
       if (!mounted) return;
@@ -117,6 +125,67 @@ class _TaskScreenState extends State<TaskScreen> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  /// Следующая лёгкая задача для новичка (не эта).
+  Future<Task?> _anotherStarter() async {
+    try {
+      return await _api.starterTask(skip: widget.taskId);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _anotherTask() async {
+    final task = await _anotherStarter();
+    if (!mounted) return;
+    if (task == null) {
+      showMessage(context, S.of(context)['ob_no_more']);
+      return;
+    }
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => TaskScreen(taskId: task.id, title: task.title, welcome: true, classId: widget.classId),
+      ),
+    );
+  }
+
+  Future<void> _showFirstSolved() async {
+    final s = S.of(context);
+    final classId = widget.classId;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Text('🎉', style: TextStyle(fontSize: 40)),
+        title: Text(s['ob_first_solved'], textAlign: TextAlign.center),
+        content: Text(s['ob_first_solved_text'], textAlign: TextAlign.center),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'home'),
+            child: Text(classId != null ? s['ob_to_class'] : s['ob_to_home']),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(context, 'more'), child: Text(s['ob_more'])),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    final navigator = Navigator.of(context);
+    if (choice == 'home') {
+      if (classId != null) {
+        await navigator.pushReplacement(MaterialPageRoute<void>(builder: (_) => ClassScreen(classId: classId)));
+      } else {
+        navigator.pop();
+      }
+      return;
+    }
+    final task = await _anotherStarter();
+    if (!mounted) return;
+    if (task == null) {
+      navigator.pop();
+      return;
+    }
+    await navigator.pushReplacement(MaterialPageRoute<void>(builder: (_) => TaskScreen(taskId: task.id, title: task.title)));
   }
 
   Future<void> _openHint() async {
@@ -210,6 +279,21 @@ class _TaskScreenState extends State<TaskScreen> {
       if (source.isNotEmpty) ...[
         const SizedBox(height: 4),
         Text(source, style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor)),
+      ],
+      if (widget.welcome && canSubmit && !task.solved) ...[
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+          decoration: BoxDecoration(color: context.palette.primarySoft, borderRadius: BorderRadius.circular(12)),
+          child: Row(
+            children: [
+              const Text('👋', style: TextStyle(fontSize: 20)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(s['ob_first_task_hint'])),
+              TextButton(onPressed: _anotherTask, child: Text(s['ob_another'])),
+            ],
+          ),
+        ),
       ],
       const SizedBox(height: 12),
       Card(

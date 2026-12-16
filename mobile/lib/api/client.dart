@@ -84,6 +84,18 @@ class ApiClient {
 
   Future<User> me() async => User.fromJson(await send('GET', '/api/users/me') as Json);
 
+  /// Первый вход: класс, предметы и цель. Пустые значения — шаг пропущен.
+  Future<User> saveOnboarding({int? grade, List<int> subjectIds = const [], String? goal}) async => User.fromJson(
+        await send('PUT', '/api/users/me/onboarding', body: {'grade': grade, 'subject_ids': subjectIds, 'goal': goal})
+            as Json,
+      );
+
+  /// Лёгкая задача для новичка; null — предложить нечего. [skip] — «другая задача».
+  Future<Task?> starterTask({int? skip}) async {
+    final data = await send('GET', '/api/users/me/starter-task', query: {'skip': skip});
+    return data is Json ? Task.fromJson(data) : null;
+  }
+
   // ---------- Задачи ----------
 
   Future<List<Subject>> subjects() async => _list(await send('GET', '/api/subjects'), Subject.fromJson);

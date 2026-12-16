@@ -49,6 +49,20 @@ export interface User {
   city: string | null;
   school: string | null;
   created_at: string;
+  /** Первый вход: класс, цель и предметы ученика (видны только ему самому и администратору). */
+  grade: number | null;
+  goal: Goal | null;
+  subject_ids: number[];
+  /** Ученику ещё не показывали знакомство с платформой. */
+  onboarding_needed: boolean;
+}
+
+export type Goal = "olympiad" | "exam" | "school";
+
+export interface OnboardingInput {
+  grade: number | null;
+  subject_ids: number[];
+  goal: Goal | null;
 }
 
 /** Область страны с городами (справочник ведёт администратор). */

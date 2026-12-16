@@ -2,13 +2,18 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
 
 from app.deps import Conn, SettingsDep, User, not_found
+from app.i18n import RequestLang
 from app.modules.auth import queries as auth_q
 from app.modules.auth.router import check_password, check_region
+from app.modules.content import queries as content_q
+from app.modules.content.router import _public_task
+from app.modules.content.schemas import TaskOut
 from app.modules.users import queries as q
 from app.modules.users.schemas import (
+    OnboardingIn,
     PasswordChange,
     ProfileUpdate,
     UserOut,
@@ -78,9 +83,36 @@ async def delete_avatar(user: User, conn: Conn, settings: SettingsDep) -> UserOu
     return UserOut.from_row(row)
 
 
+@router.put("/me/onboarding", response_model=UserOut)
+async def save_onboarding(data: OnboardingIn, user: User, conn: Conn) -> UserOut:
+    """Первый вход: класс, предметы и цель. Повторный вызов просто обновляет выбор."""
+    if data.subject_ids and await conn.fetchval(q.COUNT_ACTIVE_SUBJECTS, data.subject_ids) != len(data.subject_ids):
+        raise HTTPException(422, detail="Такого предмета нет")
+    async with conn.transaction():
+        await conn.execute(q.CLEAR_SUBJECTS, user.id)
+        if data.subject_ids:
+            await conn.execute(q.ADD_SUBJECTS, user.id, data.subject_ids)
+        row = await conn.fetchrow(q.SAVE_ONBOARDING, user.id, data.grade, data.goal)
+    return UserOut.from_row(row)
+
+
+@router.get("/me/starter-task", response_model=TaskOut | None)
+async def starter_task(
+    user: User,
+    conn: Conn,
+    lang: RequestLang,
+    skip: Annotated[int | None, Query(description="Не предлагать эту задачу (кнопка «Другая задача»)")] = None,
+) -> TaskOut | None:
+    """Одна лёгкая задача для новичка: с автопроверкой, из его предметов, за которую он ещё не брался."""
+    subject_ids = await conn.fetchval(q.USER_SUBJECT_IDS, user.id)
+    row = await conn.fetchrow(content_q.STARTER_TASK, user.id, list(subject_ids or []), skip)
+    return _public_task(row, lang, user) if row else None
+
+
 @router.get("/{user_id}", response_model=UserOut)
-async def get_user(user_id: int, _: User, conn: Conn) -> UserOut:
+async def get_user(user_id: int, viewer: User, conn: Conn) -> UserOut:
     row = await conn.fetchrow(q.GET_BY_ID, user_id)
     if row is None:
         raise not_found("Пользователь")
-    return UserOut.from_row(row)
+    out = UserOut.from_row(row)
+    return out if viewer.id == user_id or viewer.role == "admin" else out.public()

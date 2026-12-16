@@ -76,6 +76,7 @@ import type {
   Theme,
   TokenPair,
   User,
+  OnboardingInput,
 } from "./types";
 
 export { ApiError, tokenStore } from "./client";
@@ -122,6 +123,9 @@ export const api = {
     },
     deleteAvatar: () => request<User>("/api/users/me/avatar", { method: "DELETE" }),
     get: (id: number) => request<User>(`/api/users/${id}`),
+    saveOnboarding: (data: OnboardingInput) => request<User>("/api/users/me/onboarding", { method: "PUT", json: data }),
+    /** Лёгкая задача для новичка; null — предложить нечего. skip — «другая задача». */
+    starterTask: (skip?: number) => request<Task | null>("/api/users/me/starter-task", { query: { skip } }),
   },
 
   subjects: {

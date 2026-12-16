@@ -49,8 +49,10 @@ export function Login() {
     setLoading(true);
     setError(null);
     try {
-      await login(username.trim(), password);
-      navigate(from.from ?? "/dashboard", { replace: true });
+      const user = await login(username.trim(), password);
+      // Новичок сначала знакомится с платформой, а потом идёт туда, куда шёл.
+      if (user.onboarding_needed) navigate("/welcome", { replace: true, state: { from: from.from } });
+      else navigate(from.from ?? "/dashboard", { replace: true });
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -65,7 +67,7 @@ export function Login() {
       footer={
         <>
           {t("Нет аккаунта?")}{" "}
-          <Link to="/register" className="font-medium text-primary hover:underline">
+          <Link to="/register" state={{ from: from.from }} className="font-medium text-primary hover:underline">
             {t("Зарегистрируйтесь")}
           </Link>
         </>
@@ -108,6 +110,9 @@ function registerErrors(form: { first_name: string; username: string; password: 
 export function Register() {
   useDocumentTitle(t("Регистрация"));
   const navigate = useNavigate();
+  const { login } = useAuth();
+  // Откуда пришёл: например, по ссылке-приглашению в класс. После регистрации вернём его туда.
+  const from = (useLocation().state as { from?: string } | null)?.from;
   const { settings } = usePlatformSettings();
   const [form, setForm] = useState({ first_name: "", last_name: "", username: "", password: "", confirm: "" });
   const [place, setPlace] = useState<Place>(placeOf(null));
@@ -131,14 +136,22 @@ export function Register() {
     setLoading(true);
     setError(null);
     try {
+      const username = form.username.trim();
       await api.auth.register({
-        username: form.username.trim(),
+        username,
         password: form.password,
         first_name: form.first_name.trim(),
         last_name: form.last_name.trim(),
         ...placePayload(place),
       });
-      navigate("/login", { state: { registered: true } });
+      // Сразу входим: заново вводить только что придуманный пароль незачем.
+      try {
+        await login(username, form.password);
+      } catch {
+        navigate("/login", { state: { registered: true, from } });
+        return;
+      }
+      navigate("/welcome", { replace: true, state: { from } });
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -153,7 +166,7 @@ export function Register() {
       footer={
         <>
           {t("Уже есть аккаунт?")}{" "}
-          <Link to="/login" className="font-medium text-primary hover:underline">
+          <Link to="/login" state={{ from }} className="font-medium text-primary hover:underline">
             {t("Войти")}
           </Link>
         </>

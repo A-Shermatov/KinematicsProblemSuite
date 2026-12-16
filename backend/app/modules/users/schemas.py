@@ -9,6 +9,10 @@ from app.modules.geo.countries import COUNTRY_CODES, DEFAULT_COUNTRY
 from app.storage import public_url
 
 Role = Literal["student", "teacher", "admin"]
+Goal = Literal["olympiad", "exam", "school"]
+
+# Класс (параллель), который ученик выбирает при первом входе. Предметы физики начинаются с 7-го.
+GRADE_MIN, GRADE_MAX = 1, 11
 
 USERNAME_PATTERN = r"^[A-Za-z0-9_.-]{3,50}$"
 
@@ -27,6 +31,12 @@ class UserOut(BaseModel):
     city: str | None
     school: str | None
     created_at: datetime
+    # Первый вход: класс, цель и предметы, которые выбрал ученик. Видны только ему и администратору.
+    grade: int | None = None
+    goal: Goal | None = None
+    subject_ids: list[int] = []
+    # Ученику ещё не показывали знакомство с платформой.
+    onboarding_needed: bool = False
 
     @classmethod
     def from_row(cls, row: Any) -> UserOut:
@@ -44,7 +54,15 @@ class UserOut(BaseModel):
             city=row["city"],
             school=row["school"],
             created_at=row["created_at"],
+            grade=row["grade"],
+            goal=row["goal"],
+            subject_ids=list(row["subject_ids"] or []),
+            onboarding_needed=row["role"] == "student" and row["onboarded_at"] is None,
         )
+
+    def public(self) -> UserOut:
+        """Для чужих глаз: без класса, цели и предметов."""
+        return self.model_copy(update={"grade": None, "goal": None, "subject_ids": [], "onboarding_needed": False})
 
 
 def clean_place(value: str | None) -> str | None:
@@ -99,3 +117,16 @@ class ActiveUpdate(BaseModel):
 
 class RoleUpdate(BaseModel):
     role: Role
+
+
+class OnboardingIn(BaseModel):
+    """Знакомство с платформой. Всё необязательно: ученик может пропустить любой шаг."""
+
+    grade: int | None = Field(default=None, ge=GRADE_MIN, le=GRADE_MAX)
+    subject_ids: list[int] = Field(default_factory=list, max_length=50)
+    goal: Goal | None = None
+
+    @field_validator("subject_ids")
+    @classmethod
+    def unique(cls, value: list[int]) -> list[int]:
+        return list(dict.fromkeys(value))

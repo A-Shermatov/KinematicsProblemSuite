@@ -35,7 +35,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => const _JoinSheet(),
+      builder: (_) => const JoinClassSheet(),
     );
     if (joined == null || !mounted) return;
     await push<void>(context, ClassScreen(classId: joined.i('id')));
@@ -142,14 +142,15 @@ class _ClassesScreenState extends State<ClassesScreen> {
   }
 }
 
-class _JoinSheet extends StatefulWidget {
-  const _JoinSheet();
+/// Вступление в класс по коду учителя. Возвращает класс, в который вступили.
+class JoinClassSheet extends StatefulWidget {
+  const JoinClassSheet({super.key});
 
   @override
-  State<_JoinSheet> createState() => _JoinSheetState();
+  State<JoinClassSheet> createState() => _JoinClassSheetState();
 }
 
-class _JoinSheetState extends State<_JoinSheet> {
+class _JoinClassSheetState extends State<JoinClassSheet> {
   final _code = TextEditingController();
   bool _busy = false;
   String? _error;
