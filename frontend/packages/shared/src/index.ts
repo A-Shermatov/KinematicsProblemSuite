@@ -32,3 +32,4 @@ export * from "./lib/levels";
 export { HOW_IT_WORKS, HOW_IT_WORKS_PATH, type HelpPage, type HelpSection, type HelpSectionId } from "./content/howItWorks";
 export { renderMarkdown } from "./lib/markdown";
 export * from "./i18n";
+export * from "./lib/streak";

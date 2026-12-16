@@ -62,6 +62,7 @@ def test_link_and_commands(client: ApiClient, monkeypatch: pytest.MonkeyPatch) -
         "username": "tg_user",
         "daily_task": True,
         "notify": True,
+        "streak_reminder": True,
     }
     # Код одноразовый.
     assert "устарела" in run(lambda c: bot.handle_message(c, 777, "y", "/start wrongcode"))[0].text

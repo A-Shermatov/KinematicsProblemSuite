@@ -27,6 +27,7 @@ from app.modules.rating import service as rating_service
 from app.modules.settings.router import router as settings_router
 from app.modules.solutions.router import router as solutions_router
 from app.modules.stats.router import router as stats_router
+from app.modules.streaks.router import router as streak_router
 from app.modules.teachers.router import router as teachers_router
 from app.modules.telegram.router import router as telegram_router
 from app.modules.users import queries as user_q
@@ -104,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         telegram_router,
         solutions_router,
         stats_router,
+        streak_router,
         teachers_router,
         olympiads_router,
         settings_router,

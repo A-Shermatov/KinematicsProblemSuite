@@ -4,9 +4,11 @@
 - привязывает аккаунт по ссылке t.me/<бот>?start=<код> со страницы настроек профиля;
 - каждое утро (09:00 по TIMEZONE) присылает «задачу дня» — случайную нерешённую задачу по силам;
 - за час до олимпиады напоминает зарегистрированным участникам;
+- вечером (с 19:00) напоминает, если серия дней под угрозой: серия есть, а сегодня ещё ничего не решено;
 - отправляет уведомления из очереди `notifications` (решение проверено, итоги олимпиады, новое звание).
 
-Команды: /task — задача прямо сейчас, /daily_on и /daily_off, /mute и /unmute, /unlink, /help.
+Команды: /task — задача прямо сейчас, /streak — серия дней, /daily_on и /daily_off, /streak_on и /streak_off,
+/mute и /unmute, /unlink, /help.
 Без TELEGRAM_BOT_TOKEN бот не запускается (просто ждёт, чтобы контейнер не перезапускался по кругу).
 """
 
@@ -25,17 +27,25 @@ from zoneinfo import ZoneInfo
 
 import asyncpg
 
+from app.modules.stats.queries import SOLVED_CONDITION
+from app.modules.streaks.router import load_streak
+from app.modules.streaks.service import MAX_FREEZES, Streak, days_word
 from app.modules.telegram.notify import esc, site_url
 
 log = logging.getLogger("donish.bot")
 
 DAILY_AT = time(9, 0)
+# Напоминание о серии: не раньше 19:00 и не позже 23:00 (если бот лежал — ночью не будим).
+STREAK_REMINDER_FROM = time(19, 0)
+STREAK_REMINDER_UNTIL = time(23, 0)
 REMINDER_MINUTES = 60
 
 HELP = (
     "Я бот платформы Donish 📚\n\n"
     "/task — задача прямо сейчас\n"
+    "/streak — ваша серия дней 🔥\n"
     "/daily_on, /daily_off — «задача дня» по утрам\n"
+    "/streak_on, /streak_off — вечернее напоминание, если серия под угрозой\n"
     "/mute, /unmute — уведомления о проверке решений и олимпиадах\n"
     "/unlink — отвязать аккаунт"
 )
@@ -60,7 +70,7 @@ ON CONFLICT (user_id) DO UPDATE SET chat_id = EXCLUDED.chat_id, username = EXCLU
 """
 
 LINKED_USER = """
-SELECT u.id, u.role, trim(u.first_name || ' ' || u.last_name) AS name, l.daily_task, l.notify
+SELECT u.id, u.role, trim(u.first_name || ' ' || u.last_name) AS name, l.daily_task, l.notify, l.streak_reminder
 FROM telegram_links l JOIN users u ON u.id = l.user_id AND u.is_active
 WHERE l.chat_id = $1
 """
@@ -92,6 +102,22 @@ SELECT l.user_id FROM telegram_links l
 JOIN users u ON u.id = l.user_id AND u.is_active AND u.role = 'student'
 WHERE l.daily_task
   AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = l.user_id AND n.kind = 'daily' AND n.ref = $1)
+"""
+
+# Кому напомнить о серии сегодня ($1 — местная дата, $2 — часовой пояс, $3 — сколько дней назад искать решения):
+# ученик решал что-то в последние дни (иначе серии нет), а сегодня не решил и не ждёт проверки решения.
+# Точно ли серия жива, проверяет compute_streak.
+STREAK_CANDIDATES = f"""
+SELECT l.user_id FROM telegram_links l
+JOIN users u ON u.id = l.user_id AND u.is_active AND u.role = 'student'
+WHERE l.streak_reminder
+  AND NOT EXISTS (SELECT 1 FROM notifications n
+                  WHERE n.user_id = l.user_id AND n.kind = 'streak' AND n.ref = to_char($1::date, 'YYYY-MM-DD'))
+  AND EXISTS (SELECT 1 FROM attempts a WHERE a.student_id = l.user_id AND {SOLVED_CONDITION}
+              AND a.created_at >= ($1::date - $3::int)::timestamp AT TIME ZONE $2::text)
+  AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.student_id = l.user_id
+                  AND (a.status = 'pending' OR {SOLVED_CONDITION})
+                  AND a.created_at >= $1::date::timestamp AT TIME ZONE $2::text)
 """
 
 ENQUEUE_ANY = """
@@ -149,6 +175,39 @@ def task_reply(task: asyncpg.Record, prefix: str) -> Reply:
     )
 
 
+def timezone_name() -> str:
+    return os.getenv("TIMEZONE", "Asia/Dushanbe")
+
+
+def streak_text(streak: Streak) -> str:
+    """Ответ на /streak."""
+    if streak.current == 0:
+        text = "Серии пока нет. Решите задачу сегодня — и начнётся серия 🔥"
+    elif streak.solved_today:
+        text = f"🔥 Серия: <b>{streak.current} {days_word(streak.current)}</b> подряд. Сегодня задача уже решена ✅"
+    else:
+        text = (
+            f"🔥 Серия: <b>{streak.current} {days_word(streak.current)}</b> подряд. "
+            "Сегодня ещё ничего не решено — успейте до полуночи."
+        )
+    text += f"\n❄️ Заморозок: {streak.freezes} из {MAX_FREEZES} — они спасают серию, если пропустить день."
+    if streak.best > streak.current:
+        text += f"\n🏆 Лучшая серия: {streak.best} {days_word(streak.best)}."
+    return text
+
+
+def streak_reminder_text(streak: Streak) -> str:
+    text = (
+        f"🔥 Ваша серия — <b>{streak.current} {days_word(streak.current)}</b> подряд. "
+        "Сегодня решённых задач ещё нет: решите одну до полуночи, чтобы серия продолжилась."
+    )
+    if streak.freezes > 0:
+        text += f"\n❄️ Если пропустите, сработает заморозка (осталось: {streak.freezes})."
+    else:
+        text += "\nЗаморозок не осталось — без задачи серия начнётся заново."
+    return text + "\nВыключить такие напоминания — /streak_off"
+
+
 async def handle_message(conn: asyncpg.Connection, chat_id: int, username: str, text: str) -> list[Reply]:
     command, _, argument = text.strip().partition(" ")
     command = command.split("@")[0].lower()
@@ -186,11 +245,16 @@ async def handle_message(conn: asyncpg.Connection, chat_id: int, username: str, 
                 Reply("Вы решили все подходящие задачи 🎉 Загляните в каталог за новыми.", url=site_url("/catalog"))
             ]
         return [task_reply(task, "🧩 Попробуйте:")]
+    if command == "/streak":
+        streak = await load_streak(conn, user["id"], timezone_name())
+        return [Reply(streak_text(streak), url=site_url("/dashboard"), button="Открыть кабинет")]
     flags = {
         "/daily_on": ("daily_task", True, "Буду присылать задачу дня каждое утро ☀️"),
         "/daily_off": ("daily_task", False, "Задачу дня больше не присылаю. Вернуть — /daily_on"),
         "/mute": ("notify", False, "Уведомления выключены. Вернуть — /unmute"),
         "/unmute": ("notify", True, "Уведомления включены 🔔"),
+        "/streak_on": ("streak_reminder", True, "Вечером напомню, если серия под угрозой 🔥"),
+        "/streak_off": ("streak_reminder", False, "Напоминания о серии выключены. Вернуть — /streak_on"),
     }
     if command in flags:
         column, value, answer = flags[command]
@@ -214,6 +278,25 @@ async def enqueue_daily_tasks(conn: asyncpg.Connection, now: datetime) -> int:
             continue
         reply = task_reply(task, "☀️ Задача дня:")
         await conn.execute(ENQUEUE_ANY, row["user_id"], "daily", day, reply.text, reply.url)
+        count += 1
+    return count
+
+
+async def enqueue_streak_reminders(conn: asyncpg.Connection, now: datetime, tz: str) -> int:
+    """Вечером, один раз в день: «серия под угрозой» тем, у кого серия есть, а сегодня ничего не решено."""
+    if not STREAK_REMINDER_FROM <= now.time() < STREAK_REMINDER_UNTIL:
+        return 0
+    today = now.date()
+    ref = today.isoformat()
+    count = 0
+    # Серия жива, если последний решённый день не раньше, чем MAX_FREEZES + 1 день назад.
+    for row in await conn.fetch(STREAK_CANDIDATES, today, tz, MAX_FREEZES + 1):
+        streak = await load_streak(conn, row["user_id"], tz, today)
+        if not streak.at_risk:
+            continue
+        task = await conn.fetchrow(PICK_TASK, row["user_id"])
+        url = site_url(f"/tasks/{task['id']}") if task else site_url("/catalog")
+        await conn.execute(ENQUEUE_ANY, row["user_id"], "streak", ref, streak_reminder_text(streak), url)
         count += 1
     return count
 
@@ -304,6 +387,7 @@ async def scheduler(token: str, pool: asyncpg.Pool, tz: ZoneInfo) -> None:
             async with pool.acquire() as conn:
                 await enqueue_reminders(conn)
                 await enqueue_daily_tasks(conn, datetime.now(tz))
+                await enqueue_streak_reminders(conn, datetime.now(tz), tz.key)
             await deliver(token, pool)
         except Exception:
             log.exception("Ошибка планировщика")

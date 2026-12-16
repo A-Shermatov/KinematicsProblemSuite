@@ -29,6 +29,7 @@ import type {
   OlympiadHistoryItem,
   OlympiadAnnouncement,
   OlympiadAttempt,
+  Streak,
   TelegramStatus,
   Collection,
   CollectionDetail,
@@ -187,7 +188,8 @@ export const api = {
   telegram: {
     status: () => request<TelegramStatus>("/api/telegram"),
     link: () => request<{ code: string; url: string }>("/api/telegram/link", { method: "POST" }),
-    update: (data: { daily_task: boolean; notify: boolean }) => request<TelegramStatus>("/api/telegram", { method: "PUT", json: data }),
+    update: (data: { daily_task: boolean; notify: boolean; streak_reminder?: boolean }) =>
+      request<TelegramStatus>("/api/telegram", { method: "PUT", json: data }),
     unlink: () => request<void>("/api/telegram", { method: "DELETE" }),
   },
 
@@ -241,6 +243,10 @@ export const api = {
       request<Attempt[]>("/api/attempts", { query: { ...query, limit: 1000 } }),
     grade: (id: number, grade: number, feedback: string) =>
       request<Attempt>(`/api/attempts/${id}/grade`, { method: "POST", json: { grade, feedback } }),
+  },
+
+  streak: {
+    me: () => request<Streak>("/api/streak"),
   },
 
   stats: {

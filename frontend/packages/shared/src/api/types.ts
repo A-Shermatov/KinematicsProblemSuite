@@ -643,6 +643,21 @@ export interface PlatformSettings extends AdminSettings {
   difficulty_levels: number[];
 }
 
+/** Серия дней подряд с решённой задачей (по часовому поясу платформы). */
+export interface Streak {
+  current: number;
+  best: number;
+  freezes: number;
+  max_freezes: number;
+  solved_today: boolean;
+  /** Серия есть, а сегодня ещё ничего не решено. */
+  at_risk: boolean;
+  /** Сколько дней серии до новой заморозки; null — заморозок уже максимум. */
+  next_freeze_in: number | null;
+  /** Последние 7 дней, от старых к сегодняшнему. */
+  week: { day: string; status: "solved" | "frozen" | "missed" | "today" }[];
+}
+
 export interface Activity {
   days: { date: string; count: number }[];
   total: number;
@@ -842,6 +857,8 @@ export interface TelegramStatus {
   username: string;
   daily_task: boolean;
   notify: boolean;
+  /** Вечернее напоминание «серия под угрозой». */
+  streak_reminder: boolean;
 }
 
 /** Клетка живой таблицы олимпиады. */

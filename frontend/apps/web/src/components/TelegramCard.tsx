@@ -37,7 +37,10 @@ export function TelegramCard() {
     }
   };
 
-  const toggle = (key: "daily_task" | "notify") => act(() => api.telegram.update({ daily_task: data.daily_task, notify: data.notify, [key]: !data[key] }));
+  const toggle = (key: "daily_task" | "notify" | "streak_reminder") =>
+    act(() =>
+      api.telegram.update({ daily_task: data.daily_task, notify: data.notify, streak_reminder: data.streak_reminder, [key]: !data[key] }),
+    );
 
   return (
     <Card className="space-y-4 p-6">
@@ -65,6 +68,16 @@ export function TelegramCard() {
             <label className="flex items-center gap-2 text-sm text-fg">
               <input type="checkbox" className="h-5 w-5 accent-[var(--primary)]" checked={data.notify} disabled={busy} onChange={() => toggle("notify")} />
               {t("Уведомления: проверка решений, олимпиады, звания")}
+            </label>
+            <label className="flex items-center gap-2 text-sm text-fg">
+              <input
+                type="checkbox"
+                className="h-5 w-5 accent-[var(--primary)]"
+                checked={data.streak_reminder}
+                disabled={busy}
+                onChange={() => toggle("streak_reminder")}
+              />
+              {t("Вечером напомнить, если серия дней под угрозой")}
             </label>
           </div>
           <Button variant="ghost" size="sm" disabled={busy} onClick={() => act(() => api.telegram.unlink())}>
