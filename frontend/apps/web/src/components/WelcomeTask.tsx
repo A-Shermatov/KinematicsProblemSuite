@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Button, ButtonLink, api, t } from "@kps/shared";
+import { Link, useNavigate } from "react-router-dom";
+import { Button, ButtonLink, HOW_IT_WORKS_PATH, api, t } from "@kps/shared";
 import type { WelcomeTaskState } from "../pages/Welcome";
 
 /** Состояние страницы задачи, если ученик пришёл со знакомства с платформой. */
@@ -66,6 +66,11 @@ export function FirstSolved({ taskId, state }: { taskId: number; state: WelcomeT
           {toClass ? t("Перейти в класс") : t("В личный кабинет")}
         </ButtonLink>
       </div>
+      <p className="mt-3 text-sm">
+        <Link to={HOW_IT_WORKS_PATH} className="text-primary hover:underline">
+          {t("Как устроены подсказки, классы, олимпиады и рейтинг")} →
+        </Link>
+      </p>
     </div>
   );
 }
