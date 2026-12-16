@@ -21,7 +21,7 @@ import os
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
-from datetime import date, datetime, time
+from datetime import datetime, time
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -286,7 +286,7 @@ async def enqueue_streak_reminders(conn: asyncpg.Connection, now: datetime, tz: 
     """Вечером, один раз в день: «серия под угрозой» тем, у кого серия есть, а сегодня ничего не решено."""
     if not STREAK_REMINDER_FROM <= now.time() < STREAK_REMINDER_UNTIL:
         return 0
-    today: date = now.date()
+    today = now.date()
     ref = today.isoformat()
     count = 0
     # Серия жива, если последний решённый день не раньше, чем MAX_FREEZES + 1 день назад.
