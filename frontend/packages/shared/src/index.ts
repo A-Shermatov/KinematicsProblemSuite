@@ -16,6 +16,8 @@ export { UserCell } from "./components/UserCell";
 export { Pagination, pageNumbers, usePaged } from "./components/Pagination";
 export * from "./lib/geo";
 export * from "./lib/password";
+export * from "./lib/connection";
+export * from "./lib/offlineCache";
 export { ThemeToggle } from "./components/ThemeToggle";
 export { LangSwitcher, UntranslatedNote } from "./components/LangSwitcher";
 export { RANK_BANDS, TitleBadge, rankCodeFor, rankHex, rankTextClass } from "./components/TitleBadge";

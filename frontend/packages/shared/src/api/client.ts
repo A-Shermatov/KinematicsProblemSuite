@@ -1,5 +1,6 @@
 import { getLang } from "../i18n";
 import { t } from "../i18n";
+import { FROM_CACHE_HEADER, reportApiNetworkError, reportApiResponse } from "../lib/connection";
 
 /**
  * Тонкая обёртка над fetch: базовый URL, токены, автоматический refresh при 401
@@ -124,8 +125,11 @@ export async function request<T>(path: string, options: RequestOptions = {}, ret
     });
   } catch (error) {
     if ((error as Error).name === "AbortError") throw error;
+    reportApiNetworkError();
     throw new ApiError(0, extractErrorMessage(0, null));
   }
+  // Без связи сервис-воркер отвечает сохранённой копией — баннер покажет, что данные могут быть старыми.
+  reportApiResponse(response.headers?.get(FROM_CACHE_HEADER) === "1");
 
   if (response.status === 401 && auth && access && !retried) {
     if (await refreshTokens()) return request<T>(path, options, true);
