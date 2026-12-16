@@ -16,6 +16,12 @@ const dict: Dictionary = {
   "25 м": "25 m",
   "3–50 символов: латиница, цифры, точка, дефис и подчёркивание": "3–50 characters: Latin letters, digits, dot, hyphen and underscore",
   "Markdown и формулы LaTeX:": "Markdown and LaTeX formulas:",
+  // Сайт как приложение (PWA): баннеры «нет связи» и «установить».
+  "Сервер сейчас недоступен или связь плохая. Показываем то, что сохранено на телефоне.": "The server is unavailable or the connection is poor. Showing what is saved on this phone.",
+  "Нет связи с интернетом. Открытые раньше задачи можно читать, а ответ получится отправить, когда связь вернётся.": "No internet connection. You can read tasks you opened before and send your answer once you are back online.",
+  "Поставьте {0} на телефон: задачи откроются одним нажатием, даже без интернета.": "Install {0} on your phone: tasks open in one tap, even without internet.",
+  "Установить": "Install",
+  "Не сейчас": "Not now",
   "{0} д {1}": "{0}d {1}",
   "{0} из 5": "{0} of 5",
   "{0} очк.": "{0} pts",

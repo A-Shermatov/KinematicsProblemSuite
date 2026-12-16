@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, tokenStore, type User } from "../api";
+import { ApiError, api, tokenStore, type User } from "../api";
 import { setSessionExpiredHandler } from "../api/client";
 import { t } from "../i18n";
+import { clearUserDataCache } from "../lib/offlineCache";
 
 interface AuthState {
   user: User | null;
@@ -18,7 +19,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setSessionExpiredHandler(() => setUser(null));
+    setSessionExpiredHandler(() => {
+      void clearUserDataCache();
+      setUser(null);
+    });
     if (!tokenStore.access) {
       setLoading(false);
       return () => setSessionExpiredHandler(null);
@@ -26,13 +30,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api.users
       .me()
       .then(setUser)
-      .catch(() => tokenStore.clear())
+      // Без связи не разлогиниваем: токены нужны, когда интернет вернётся.
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) tokenStore.clear();
+      })
       .finally(() => setLoading(false));
     return () => setSessionExpiredHandler(null);
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
     const tokens = await api.auth.login(username, password);
+    // Сохранённое для прошлого пользователя этого телефона новому не показываем.
+    await clearUserDataCache();
     tokenStore.set(tokens.access_token, tokens.refresh_token);
     setUser(tokens.user);
     return tokens.user;
@@ -42,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const refresh = tokenStore.refresh;
     tokenStore.clear();
     setUser(null);
+    await clearUserDataCache();
     if (refresh) await api.auth.logout(refresh).catch(() => undefined);
   }, []);
 

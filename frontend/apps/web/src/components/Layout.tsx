@@ -17,6 +17,7 @@ import {
   t,
 } from "@kps/shared";
 import { ADMIN_URL } from "../config";
+import { ConnectionBanner, InstallBanner } from "./ConnectionBanner";
 
 interface NavItem {
   to: string;
@@ -179,6 +180,8 @@ export function Layout() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
+      <ConnectionBanner />
+      <InstallBanner />
       <main className="mx-auto w-full max-w-[1760px] px-4 sm:px-6 lg:px-10 flex-1 py-8 sm:py-10">
         <Outlet />
       </main>
