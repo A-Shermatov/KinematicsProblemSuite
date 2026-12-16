@@ -10,3 +10,7 @@ frontend/dist/
 .idea/
 .vscode/
 .DS_Store
+
+# Скрипты выкатки: копии базы и состояние на сервере
+backups/
+deploy/.state/

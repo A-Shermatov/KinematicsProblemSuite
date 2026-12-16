@@ -14,9 +14,10 @@ from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
 
+from app import ratelimit
 from app.deps import Conn, CurrentUser, SettingsDep, Staff, User, not_found, require_roles
 from app.i18n import RequestLang
 from app.modules.classes import queries as q
@@ -269,9 +270,13 @@ async def create_class(data: ClassIn, user: Staff, conn: Conn) -> ClassOut:
 
 
 @router.post("/join", response_model=ClassOut)
-async def join_class(data: JoinIn, user: Student, conn: Conn) -> ClassOut:
+async def join_class(data: JoinIn, user: Student, conn: Conn, request: Request) -> ClassOut:
+    # Считаем только неверные коды: так коды классов не подобрать перебором, а обычный вход не мешает.
+    fails_key = f"class-join-fail:user:{user.id}"
+    ratelimit.ensure_not_blocked(request, fails_key, ratelimit.CLASS_JOIN_PER_USER)
     row = await conn.fetchrow(q.GET_CLASS_BY_CODE, normalize_invite_code(data.code))
     if row is None:
+        ratelimit.record(request, fails_key, ratelimit.CLASS_JOIN_PER_USER)
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Класс с таким кодом не найден")
     if not await conn.fetchval(q.IS_MEMBER, row["id"], user.id):
         if await conn.fetchval(q.COUNT_MEMBERS, row["id"]) >= MAX_STUDENTS_PER_CLASS:

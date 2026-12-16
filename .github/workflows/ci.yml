@@ -64,6 +64,13 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  deploy-scripts:
+    name: Deploy scripts (shellcheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -x -s bash deploy/*.sh
+
   docker:
     name: Docker images
     runs-on: ubuntu-latest
