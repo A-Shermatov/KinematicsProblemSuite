@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/photo_picker.dart';
 import 'collections.dart';
 import 'grading.dart';
+import 'help.dart';
 import 'login.dart' show PasswordField;
 import 'manage_olympiads.dart';
 import 'manage_tasks.dart';
@@ -100,6 +101,7 @@ class ProfileScreen extends StatelessWidget {
             _MenuItem(Icons.insights_rounded, s['my_achievements'], () => push(context, UserScreen(userId: user.id))),
             _MenuItem(Icons.collections_bookmark_outlined, s['collections'], () => push(context, const CollectionsScreen())),
             _MenuItem(Icons.school_outlined, s['teachers'], () => push(context, const TeachersScreen())),
+            _MenuItem(Icons.help_outline_rounded, s['how_it_works'], () => push(context, const HelpScreen())),
           ]),
           SectionTitle(s['account']),
           _Menu(items: [

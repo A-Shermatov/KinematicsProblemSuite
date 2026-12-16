@@ -3,6 +3,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react
 import {
   APP_NAME,
   APP_TAGLINE,
+  HOW_IT_WORKS_PATH,
   Avatar,
   ButtonLink,
   Loading,
@@ -82,6 +83,9 @@ function UserMenu() {
           )}
           <Link to="/profile" className={item}>
             {t("Настройки профиля")}
+          </Link>
+          <Link to={HOW_IT_WORKS_PATH} className={item}>
+            {t("Как это работает")}
           </Link>
           {user.role === "admin" && (
             <a href={ADMIN_URL} className={cx(item, "text-primary")}>
@@ -183,7 +187,10 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className="border-t border-border py-6 text-center text-sm text-muted print:hidden">
-        {APP_NAME} — {APP_TAGLINE} · {new Date().getFullYear()}
+        {APP_NAME} — {APP_TAGLINE} · {new Date().getFullYear()} ·{" "}
+        <Link to={HOW_IT_WORKS_PATH} className="hover:text-fg hover:underline">
+          {t("Как это работает")}
+        </Link>
       </footer>
     </div>
   );

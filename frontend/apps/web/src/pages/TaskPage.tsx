@@ -17,6 +17,7 @@ import {
   errorText,
   formatDateTime,
   formatSource,
+  HOW_IT_WORKS_PATH,
   statusMeta,
   useAsync,
   useAuth,
@@ -155,10 +156,18 @@ export function TaskPage() {
     }
   };
 
-  const answerHint =
-    task.answer_type === "number"
-      ? t("Число{0}. Можно с единицами: «72 км/ч», «2·10^3 м».", [task.unit ? `, по умолчанию в «${task.unit}»` : ""])
-      : t("Текстовый ответ, регистр не важен.");
+  const answerHint = (
+    <>
+      {task.answer_type !== "number"
+        ? t("Текстовый ответ, регистр не важен.")
+        : task.unit
+          ? t("Число, можно с единицами: «12.5 {0}» или «1,2·10^3 {0}». Без единиц ответ считается в {0}.", [task.unit])
+          : t("Число: «12.5», «12,5», «1,2·10^3» или дробь «3/4».")}{" "}
+      <Link to={`${HOW_IT_WORKS_PATH}#answer`} className="text-primary hover:underline">
+        {t("Как вводить ответ")}
+      </Link>
+    </>
+  );
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_280px]">
