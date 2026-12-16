@@ -25,5 +25,6 @@ export { SourcePicker, sourceMeta, type PickedSource } from "./features/SourcePi
 export { GradeDialog } from "./features/GradeDialog";
 export * from "./lib/format";
 export * from "./lib/hooks";
+export * from "./lib/onboarding";
 export { renderMarkdown } from "./lib/markdown";
 export * from "./i18n";

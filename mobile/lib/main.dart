@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_state.dart';
 import 'screens/login.dart';
+import 'screens/onboarding.dart';
 import 'screens/server_setup.dart';
 import 'screens/shell.dart';
 import 'theme.dart';
@@ -40,7 +41,7 @@ class DonishApp extends StatelessWidget {
   }
 }
 
-/// Сервер не задан → настройка сервера; не вошли → вход; иначе — главный экран.
+/// Сервер не задан → настройка сервера; не вошли → вход; новичок → знакомство; иначе — главный экран.
 class _RootGate extends StatelessWidget {
   const _RootGate();
 
@@ -50,6 +51,8 @@ class _RootGate extends StatelessWidget {
     if (!state.ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (state.baseUrl == null) return const ServerSetupScreen();
     if (state.user == null) return const LoginScreen();
+    // Новичок сначала знакомится с платформой, иначе попал бы в пустой кабинет.
+    if (state.user!.isStudent && state.user!.onboardingNeeded) return const OnboardingScreen();
     // Смена языка или роли — заново загружаем экраны, чтобы данные пришли на новом языке.
     return HomeShell(key: ValueKey('${state.lang}-${state.user!.id}-${state.user!.role}'));
   }

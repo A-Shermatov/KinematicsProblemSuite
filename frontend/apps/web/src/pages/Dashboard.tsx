@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import {
   Avatar,
   Badge,
@@ -170,6 +170,8 @@ export function Dashboard() {
   }, [user?.id]);
 
   if (!user) return null;
+  // Новичок без знакомства попал бы в пустой кабинет — сначала знакомство и первая задача.
+  if (user.onboarding_needed) return <Navigate to="/welcome" replace />;
   const stats = data?.stats;
   const attempts = data?.attempts ?? [];
   return (

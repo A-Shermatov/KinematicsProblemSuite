@@ -2,7 +2,9 @@
 
 USER_COLUMNS = """
 id, username, first_name, last_name, role, is_active, avatar_path, country_code, region_id,
-(SELECT r.name FROM regions r WHERE r.id = users.region_id) AS region_name, city, school, created_at
+(SELECT r.name FROM regions r WHERE r.id = users.region_id) AS region_name, city, school, created_at,
+grade, goal, onboarded_at,
+ARRAY(SELECT us.subject_id FROM user_subjects us WHERE us.user_id = users.id ORDER BY us.subject_id) AS subject_ids
 """
 
 GET_BY_ID = f"SELECT {USER_COLUMNS} FROM users WHERE id = $1"
@@ -68,3 +70,24 @@ ADMIN_EXISTS = "SELECT EXISTS (SELECT 1 FROM users WHERE role = 'admin')"
 
 # Область должна быть из выбранной страны.
 REGION_COUNTRY = "SELECT country_code FROM regions WHERE id = $1"
+
+# ---------- Первый вход ----------
+
+SAVE_ONBOARDING = f"""
+UPDATE users SET grade = $2, goal = $3, onboarded_at = COALESCE(onboarded_at, now()), updated_at = now()
+WHERE id = $1
+RETURNING {USER_COLUMNS}
+"""
+
+CLEAR_SUBJECTS = "DELETE FROM user_subjects WHERE user_id = $1"
+
+ADD_SUBJECTS = """
+INSERT INTO user_subjects (user_id, subject_id)
+SELECT $1, unnest($2::bigint[])
+ON CONFLICT DO NOTHING
+"""
+
+# Сколько из переданных предметов существуют и не скрыты.
+COUNT_ACTIVE_SUBJECTS = "SELECT count(*) FROM subjects WHERE is_active AND id = ANY($1::bigint[])"
+
+USER_SUBJECT_IDS = "SELECT ARRAY(SELECT subject_id FROM user_subjects WHERE user_id = $1)"

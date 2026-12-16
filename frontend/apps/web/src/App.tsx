@@ -18,6 +18,7 @@ import { ImportTasks } from "./pages/manage/ImportTasks";
 import { CollectionEditor, ManageCollections } from "./pages/manage/ManageCollections";
 import { CollectionPage, CollectionsPage, PracticePage } from "./pages/Collections";
 import { ClassPage, ClassesPage, HomeworkEditor, HomeworkPage } from "./pages/Classes";
+import { Welcome } from "./pages/Welcome";
 
 setDocumentTitleSuffix(APP_NAME);
 
@@ -38,6 +39,7 @@ export function AppRoutes() {
         <Route index element={<Home />} />
         <Route path="login" element={<Login />} />
         <Route path="register" element={<Register />} />
+        <Route path="welcome" element={<RequireAuth><Welcome /></RequireAuth>} />
         <Route path="catalog" element={<Catalog />} />
         <Route path="collections" element={<CollectionsPage />} />
         <Route path="collections/:collectionId" element={<CollectionPage />} />

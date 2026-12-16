@@ -1,5 +1,5 @@
-import { useRef, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
 import {
   Badge,
   Button,
@@ -26,6 +26,7 @@ import {
   UntranslatedNote,
 } from "@kps/shared";
 import { TaskHelpPanel } from "../components/TaskHelpPanel";
+import { FirstSolved, WelcomeHint, welcomeState } from "../components/WelcomeTask";
 
 function AttemptResult({ attempt, penalty, onHintOpened }: { attempt: Attempt; penalty?: number; onHintOpened?: (attempt: Attempt) => void }) {
   const [opening, setOpening] = useState(false);
@@ -88,6 +89,8 @@ function AttemptResult({ attempt, penalty, onHintOpened }: { attempt: Attempt; p
 export function TaskPage() {
   const taskId = Number(useParams().taskId);
   const { user } = useAuth();
+  // Ученик пришёл со знакомства с платформой: это его первая задача.
+  const welcome = welcomeState(useLocation().state);
   const { data, error, loading, setData } = useAsync(async () => {
     const task = await api.tasks.get(taskId);
     const [siblings, attempts, help] = await Promise.all([
@@ -107,6 +110,12 @@ export function TaskPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [last, setLast] = useState<Attempt | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Переход к другой задаче без перезагрузки страницы: прошлый ответ и результат не должны переезжать.
+  useEffect(() => {
+    setLast(null);
+    setAnswer("");
+    setSubmitError(null);
+  }, [taskId]);
 
   if (loading) return <Loading />;
   if (error || !data) return <ErrorMessage>{error ?? t("Задача не найдена")}</ErrorMessage>;
@@ -179,6 +188,8 @@ export function TaskPage() {
           }
         />
 
+        {welcome && canSubmit && !solved && <WelcomeHint taskId={task.id} state={welcome} />}
+
         <Card className="p-6 sm:p-8">
           <UntranslatedNote lang={task.lang} />
           <Markdown source={task.condition} empty={t("Условие не указано")} className="text-[15px] text-fg" />
@@ -219,7 +230,8 @@ export function TaskPage() {
             </p>
           ) : (
             <form onSubmit={submit} className="space-y-4">
-              {last && (
+              {welcome && last?.status === "correct" && <FirstSolved taskId={task.id} state={welcome} />}
+              {last && !(welcome && last.status === "correct") && (
                 <AttemptResult
                   attempt={last}
                   penalty={help.hint_penalty}

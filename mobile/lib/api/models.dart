@@ -21,6 +21,10 @@ class User {
     this.regionName,
     this.regionId,
     this.countryCode = 'TJ',
+    this.grade,
+    this.goal,
+    this.subjectIds = const [],
+    this.onboardingNeeded = false,
   });
 
   factory User.fromJson(Json j) => User(
@@ -35,6 +39,10 @@ class User {
         regionName: _strN(j['region_name']),
         regionId: _intN(j['region_id']),
         countryCode: _strN(j['country_code']) ?? 'TJ',
+        grade: _intN(j['grade']),
+        goal: _strN(j['goal']),
+        subjectIds: [for (final id in (j['subject_ids'] as List? ?? const [])) (id as num).toInt()],
+        onboardingNeeded: j['onboarding_needed'] == true,
       );
 
   final int id;
@@ -48,6 +56,14 @@ class User {
   final String? regionName;
   final int? regionId;
   final String countryCode;
+
+  /// Первый вход: класс, цель (olympiad, exam, school) и выбранные предметы.
+  final int? grade;
+  final String? goal;
+  final List<int> subjectIds;
+
+  /// Ученику ещё не показывали знакомство с платформой.
+  final bool onboardingNeeded;
 
   String get fullName => [firstName, lastName].where((p) => p.isNotEmpty).join(' ');
   bool get isStudent => role == 'student';

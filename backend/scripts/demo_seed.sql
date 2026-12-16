@@ -23,9 +23,10 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- ---------- Пользователи ----------
 
-INSERT INTO users (username, first_name, last_name, password_hash, role, city, school, created_at)
+-- Демо-ученики уже «прошли» знакомство с платформой — чтобы его увидеть, зарегистрируйте нового ученика.
+INSERT INTO users (username, first_name, last_name, password_hash, role, city, school, created_at, onboarded_at)
 SELECT u.username, u.first_name, u.last_name, crypt('demo12345', gen_salt('bf', 12)), u.role, u.city, u.school,
-       now() - u.age
+       now() - u.age, now() - u.age
 FROM (VALUES
     ('teacher',  'Азиз',    'Каримов',  'teacher', 'Худжанд', 'Лицей №1',            interval '400 days'),
     ('teacher2', 'Нилуфар', 'Рахимова', 'teacher', 'Душанбе', 'Президентский лицей', interval '300 days'),
@@ -159,7 +160,7 @@ END $$;
 
 -- Ручная задача: одно решение ждёт проверки, одно проверено.
 INSERT INTO attempts (task_id, student_id, answer, image_path, status, teacher_grade, feedback, graded_by, graded_at, created_at)
-SELECT k.id, s.id, 'По инерции тело сохраняет скорость', 'demo/solution.png', st, grade, fb,
+SELECT k.id, s.id, 'По инерции тело сохраняет скорость', 'demo/solution.png', a.st, a.grade, a.fb,
        CASE WHEN st = 'graded' THEN t.id END, CASE WHEN st = 'graded' THEN now() - interval '1 day' END,
        now() - interval '2 days'
 FROM (VALUES ('farrukh', 'graded', 90, 'Хорошо, но добавьте рисунок'), ('zarina', 'pending', NULL, '')) AS a(username, st, grade, fb)
