@@ -1089,6 +1089,10 @@ const dict: Dictionary = {
   "Пропустить знакомство": "Skip the introduction",
   "Ваша первая задача — лёгкая. Введите ответ ниже и отправьте на проверку.": "Your first task is an easy one. Type your answer below and send it for checking.",
   "Другая задача": "Another task",
+  // Тема: с какой задачи начать
+  "С чего начать:": "Where to start:",
+  "Следующая задача:": "Next task:",
+  "Решать": "Solve",
   "Других лёгких задач пока нет": "No other easy tasks yet",
   "Поздравляем! Первая задача решена": "Congratulations! Your first task is solved",
   "Отличное начало! Следующие задачи будут чуть сложнее.": "Great start! The next tasks will be a little harder.",

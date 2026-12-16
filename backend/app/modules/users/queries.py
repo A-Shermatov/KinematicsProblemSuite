@@ -90,4 +90,8 @@ ON CONFLICT DO NOTHING
 # Сколько из переданных предметов существуют и не скрыты.
 COUNT_ACTIVE_SUBJECTS = "SELECT count(*) FROM subjects WHERE is_active AND id = ANY($1::bigint[])"
 
-USER_SUBJECT_IDS = "SELECT ARRAY(SELECT subject_id FROM user_subjects WHERE user_id = $1)"
+# Предметы и класс ученика — для подбора первой задачи.
+STARTER_PREFS = """
+SELECT ARRAY(SELECT subject_id FROM user_subjects WHERE user_id = u.id) AS subject_ids, u.grade
+FROM users u WHERE u.id = $1
+"""

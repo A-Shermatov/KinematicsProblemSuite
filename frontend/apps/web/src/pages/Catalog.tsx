@@ -24,6 +24,7 @@ import {
   Pagination,
   usePaged,
   useAuth,
+  pickNextTask,
 } from "@kps/shared";
 
 export function Catalog() {
@@ -180,6 +181,8 @@ export function ThemeTasks() {
     (a.source_title ?? "").localeCompare(b.source_title ?? ""),
   );
   const hasOwn = data.tasks.some((task) => task.is_original);
+  // С чего начать: учителям и администраторам не нужно, ученику — по его классу и решённым задачам.
+  const next = !user || user.role === "student" ? pickNextTask(data.tasks, user?.start_difficulty) : null;
   return (
     <>
       <PageHeader
@@ -228,6 +231,18 @@ export function ThemeTasks() {
         </select>
         {user && <ProgressFilter value={progress} onChange={setProgress} />}
       </div>
+      {next && (
+        <Card className="mb-4 flex flex-wrap items-center gap-3 border-primary/30 bg-primary-soft/40 p-4 text-sm">
+          <span className="font-medium text-fg">{solved === 0 ? t("С чего начать:") : t("Следующая задача:")}</span>
+          <Link to={`/tasks/${next.id}`} className="min-w-0 truncate font-medium text-primary hover:underline">
+            {next.title}
+          </Link>
+          <Difficulty value={next.difficulty} />
+          <ButtonLink to={`/tasks/${next.id}`} size="sm" className="ml-auto">
+            {t("Решать")}
+          </ButtonLink>
+        </Card>
+      )}
       {tasks.length === 0 ? (
         <EmptyState title={data.tasks.length === 0 ? t("В этой теме пока нет задач") : t("Ничего не найдено")} />
       ) : (
